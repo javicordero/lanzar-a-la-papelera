@@ -32,8 +32,7 @@ fn embed_windows_resources() {
         return;
     }
     let Some(rc) = find_rc() else {
-        println!("cargo:warning=rc.exe not found; the executable gets no icon or manifest");
-        return;
+        panic!("rc.exe is required to embed the MSIX identity. Install the Windows SDK.");
     };
     let out = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR")).join("throw-trash.res");
     let status = Command::new(&rc)
@@ -45,6 +44,8 @@ fn embed_windows_resources() {
         .status();
     if matches!(status, Ok(status) if status.success() && out.is_file()) {
         println!("cargo:rustc-link-arg={}", out.display());
+    } else {
+        panic!("Failed to embed throw-trash.rc");
     }
 }
 
@@ -64,7 +65,7 @@ fn find_rc() -> Option<PathBuf> {
         }
     }
     let sdk_root = env::var_os("WindowsSdkDir")
-        .map(PathBuf::from)
+        .map(|dir| PathBuf::from(dir).join("bin"))
         .or_else(|| {
             env::var_os("ProgramFiles(x86)")
                 .map(|p| PathBuf::from(p).join("Windows Kits").join("10").join("bin"))

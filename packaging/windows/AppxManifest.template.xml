@@ -24,7 +24,6 @@
   </Dependencies>
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
-    <rescap:Capability Name="unvirtualizedResources" />
   </Capabilities>
   <Applications>
     <Application Id="{{APP_ID}}" Executable="throw-trash.exe" uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="win32App">
@@ -33,17 +32,17 @@
         <com:Extension Category="windows.comServer">
           <com:ComServer>
             <com:SurrogateServer DisplayName="Throw to Trash Explorer command">
-              <com:Class Id="{E2B9F6C4-7A1D-4C8E-B3F5-9D6A2E4C8B70}" Path="throw-trash-shell.dll" ThreadingModel="STA" />
+              <com:Class Id="E2B9F6C4-7A1D-4C8E-B3F5-9D6A2E4C8B70" Path="throw-trash-shell.dll" ThreadingModel="STA" />
             </com:SurrogateServer>
           </com:ComServer>
         </com:Extension>
         <desktop4:Extension Category="windows.fileExplorerContextMenus">
           <desktop4:FileExplorerContextMenus>
             <desktop5:ItemType Type="*">
-              <desktop5:Verb Id="ThrowToTrash" Clsid="{E2B9F6C4-7A1D-4C8E-B3F5-9D6A2E4C8B70}" />
+              <desktop5:Verb Id="ThrowToTrash" Clsid="E2B9F6C4-7A1D-4C8E-B3F5-9D6A2E4C8B70" />
             </desktop5:ItemType>
             <desktop5:ItemType Type="Directory">
-              <desktop5:Verb Id="ThrowToTrash" Clsid="{E2B9F6C4-7A1D-4C8E-B3F5-9D6A2E4C8B70}" />
+              <desktop5:Verb Id="ThrowToTrash" Clsid="E2B9F6C4-7A1D-4C8E-B3F5-9D6A2E4C8B70" />
             </desktop5:ItemType>
           </desktop4:FileExplorerContextMenus>
         </desktop4:Extension>

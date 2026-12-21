@@ -48,7 +48,7 @@ impl IExplorerCommand_Impl for ExplorerCommand_Impl {
     }
 
     fn GetCanonicalName(&self) -> Result<GUID> {
-        Ok(GUID::zeroed())
+        Ok(crate::CLSID_MODERN)
     }
 
     fn GetState(&self, psiitemarray: Ref<'_, IShellItemArray>, _foktobeslow: BOOL) -> Result<u32> {

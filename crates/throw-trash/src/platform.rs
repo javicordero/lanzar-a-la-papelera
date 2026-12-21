@@ -13,10 +13,9 @@ pub fn os_locale_tag() -> Option<String> {
     }
     #[cfg(not(windows))]
     {
-        std::env::var("LC_ALL")
-            .ok()
-            .or_else(|| std::env::var("LANG").ok())
-            .or_else(|| std::env::var("LC_MESSAGES").ok())
+        ["LC_ALL", "LC_MESSAGES", "LANG"]
+            .into_iter()
+            .find_map(|key| std::env::var(key).ok().filter(|v| !v.is_empty()))
     }
 }
 
@@ -58,6 +57,12 @@ pub fn error_box(title: &str, message: &str) {
     #[cfg(not(windows))]
     {
         eprintln!("{title}: {message}");
+        #[cfg(target_os = "linux")]
+        if std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_some() {
+            let _ = std::process::Command::new("notify-send")
+                .args(["--icon=user-trash", "--", title, message])
+                .status();
+        }
     }
 }
 

@@ -1,7 +1,5 @@
 ; Per-user installer for Lanzar a la papelera / Throw to Trash (Inno Setup 6).
-; Classic Explorer integration needs no certificate. If a signed sparse package
-; exists in ..\out\ThrowToTrash.Identity.msix at compile time, Inno includes it
-; and install.ps1 registers it for the Windows 11 modern context menu.
+; Modern builds use the signed identity on Windows 11 and classic COM on Windows 10.
 ; Build after `cargo build --release --locked -p throw-trash -p throw-trash-shell`.
 
 #define AppName "Lanzar a la papelera"
@@ -53,15 +51,33 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Files]
 Source: "..\..\target\release\throw-trash.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\..\target\release\throw-trash-shell.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\target\release\throw_trash_shell.dll"; DestDir: "{app}"; DestName: "throw-trash-shell.dll"; Flags: ignoreversion
 Source: "install.ps1"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\out\ThrowToTrash.Identity.msix"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
-
-[Run]
-Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\install.ps1"" -SourceDir ""{app}"" -InstallDir ""{app}"" -NoCopy"; StatusMsg: "Registering the Explorer context menu..."; Flags: runhidden waituntilterminated
+Source: "Assets\*.png"; DestDir: "{app}\Assets"; Flags: ignoreversion
+#ifdef Modern
+Source: "..\out\ThrowToTrash.Identity.msix"; DestDir: "{app}"; Flags: ignoreversion
+#endif
 
 [UninstallRun]
-Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\install.ps1"" -InstallDir ""{app}"" -Uninstall -NoCopy"; RunOnceId: "UnregisterThrowToTrash"; Flags: runhidden waituntilterminated
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{app}\install.ps1"" -InstallDir ""{app}"" -Uninstall -NoCopy"; RunOnceId: "UnregisterThrowToTrash"; Flags: runhidden waituntilterminated
 
-[UninstallDelete]
-Type: filesandordirs; Name: "{app}\Assets"
+[Code]
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Params, Mode: String;
+  ResultCode: Integer;
+  Version: TWindowsVersion;
+begin
+  if CurStep <> ssPostInstall then Exit;
+  Mode := '-NoModern';
+#ifdef Modern
+  GetWindowsVersionEx(Version);
+  if Version.Build >= 22000 then Mode := '-ModernOnly';
+#endif
+  Params := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' +
+    ExpandConstant('{app}\install.ps1') + '" -InstallDir "' + ExpandConstant('{app}') +
+    '" -NoCopy ' + Mode;
+  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Params,
+              '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
+    RaiseException('Explorer registration failed. Check MSIX certificate trust and run install.ps1 ' + Mode + ' in PowerShell for details.');
+end;

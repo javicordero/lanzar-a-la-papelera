@@ -14,6 +14,9 @@ rune.workspace = true
 trash.workspace = true
 fastrand.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+wayland-client = "0.31"
+
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [
   "Win32_Foundation",

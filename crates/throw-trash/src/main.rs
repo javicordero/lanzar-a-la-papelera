@@ -1,5 +1,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+#[cfg(target_os = "linux")]
+mod linux;
 mod overlay;
 mod platform;
 mod theme;
@@ -15,10 +17,25 @@ use throw_trash_core::i18n::{Locale, text};
 use throw_trash_core::payload::{MAX_PAYLOAD_BYTES, SelectionPayload};
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Err(error) = run() {
+        platform::error_box("Lanzar a la papelera / Throw to Trash", &error);
+        std::process::exit(1);
+    }
+}
+
+fn run() -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if std::env::args_os().nth(1).as_deref() == Some("--files".as_ref()) {
+        let paths = linux::selection(std::env::args_os().skip(2))?;
+        return run_throw_overlay(paths, [0.22, 0.32], true);
+    }
+    let args: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
     if args.iter().any(|a| a == "--version" || a == "-V") {
         println!("throw-trash {}", env!("CARGO_PKG_VERSION"));
-        return;
+        return Ok(());
     }
     let overlay_mode = args.iter().any(|a| a == "--throw-overlay");
     let tooling = args.iter().any(|a| {
@@ -39,79 +56,103 @@ fn main() {
                 | "--scene"
         )
     });
-    if overlay_mode || tooling || args.iter().any(|a| a == "--demo") {
-        if let Err(error) = run_throw_overlay(overlay_mode) {
-            eprintln!("throw-trash: {error}");
-            platform::error_box("Lanzar a la papelera / Throw to Trash", &error);
-            std::process::exit(1);
-        }
-        return;
+    if overlay_mode {
+        let payload = read_stdin_payload()?;
+        let paths = payload
+            .paths
+            .iter()
+            .map(|units| platform::path_from_wide(units))
+            .collect();
+        return run_throw_overlay(paths, payload.anchor, true);
+    }
+    if tooling || args.iter().any(|a| a == "--demo") {
+        return run_throw_overlay(vec!["demo.txt".into()], [0.22, 0.32], false);
     }
     println!(
-        "throw-trash {}\n\nThis utility is started from the File Explorer context menu action \"{}\".\nOnce installed, right-click a file or folder and choose it; no window is opened.\n",
-        env!("CARGO_PKG_VERSION"),
+        "{}: throw-trash --demo",
         text(platform::locale(), "menu.action")
     );
+    #[cfg(target_os = "linux")]
+    println!("throw-trash --files /absolute/path [...]");
+    Ok(())
 }
 
-fn run_throw_overlay(read_selection: bool) -> Result<(), String> {
-    let payload = if read_selection {
-        read_stdin_payload()?
-    } else {
-        demo_payload()
-    };
-    let paths: Vec<PathBuf> = payload
-        .paths
-        .iter()
-        .map(|units| platform::path_from_wide(units))
-        .collect();
+fn run_throw_overlay(
+    paths: Vec<PathBuf>,
+    anchor: [f32; 2],
+    read_selection: bool,
+) -> Result<(), String> {
     if paths.is_empty() {
-        return Err("no selection was received".to_owned());
+        return Err("no selection was received".into());
     }
-
+    #[cfg(target_os = "linux")]
+    let identities = || {
+        paths
+            .iter()
+            .map(|p| linux::identity(p))
+            .collect::<Result<Vec<_>, _>>()
+    };
+    #[cfg(target_os = "linux")]
+    let original = if read_selection {
+        identities()?
+    } else {
+        Vec::new()
+    };
     let locale = platform::locale();
     let first = &paths[0];
     let is_dir = first.is_dir();
     let file_icon = win_icon::extract_icon(first);
 
+    // By default Rune terminates the process on quit. We must return from
+    // app.run() to verify the result and recycle only a scored selection.
+    rune::orderly_exit();
     let outcome: Arc<Mutex<Option<ThrowOutcome>>> = Arc::new(Mutex::new(None));
-    let spec = rune::AppSpec::new(
-        "Lanzar a la papelera",
-        (1.0, 1.0),
-        || (),
-        |_: &(), _| rune::el(),
-    );
-    let mut app = rune::App::new(spec).windowless();
     let game = overlay::ThrowGame::new(
         theme::Appearance::Dark,
-        payload.anchor,
+        anchor,
         file_icon,
         is_dir,
         locale,
-        Some(app.handle()),
         outcome.clone(),
     );
-    let handle = overlay::create(&mut app, game);
-    handle.show();
-    handle.request_keys();
-    app.run();
+    #[cfg(target_os = "linux")]
+    let window = linux::needs_window();
+    #[cfg(not(target_os = "linux"))]
+    let window = false;
+    if window {
+        overlay::run_window(game, read_selection);
+    } else {
+        let spec = rune::AppSpec::new(
+            "Lanzar a la papelera",
+            (1.0, 1.0),
+            || (),
+            |_: &(), _| rune::el(),
+        );
+        let mut app = rune::App::new(spec).windowless();
+        if read_selection {
+            app = app.args([]);
+        }
+        let handle = overlay::create(&mut app, game);
+        handle.show();
+        handle.request_keys();
+        app.run();
+    }
 
     let result = *outcome
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     match result {
-        Some(ThrowOutcome::Scored) if read_selection => trash_paths(&paths, locale),
+        Some(ThrowOutcome::Scored) if read_selection => {
+            #[cfg(target_os = "linux")]
+            if identities()? != original {
+                return Err("Selection changed during animation".into());
+            }
+            trash_paths(&paths, locale)
+        }
         Some(ThrowOutcome::Scored) => Ok(()),
         Some(ThrowOutcome::Cancelled) => Ok(()),
-        None if !read_selection => Ok(()),
+        None if !read_selection || window => Ok(()),
         None => Err("the desktop overlay could not be shown".to_owned()),
-    }
-}
-
-fn demo_payload() -> SelectionPayload {
-    SelectionPayload {
-        anchor: [0.22, 0.32],
-        paths: vec!["demo.txt".encode_utf16().collect()],
     }
 }
 

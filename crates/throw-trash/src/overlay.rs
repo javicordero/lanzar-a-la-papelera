@@ -193,14 +193,12 @@ pub struct ThrowGame {
 }
 
 impl ThrowGame {
-    #[allow(clippy::too_many_arguments)]
     pub fn new(
         appearance: Appearance,
         anchor: [f32; 2],
         file_icon: Option<Pixels>,
         target_is_dir: bool,
         locale: Locale,
-        app: Option<AppHandle<()>>,
         outcome: Arc<Mutex<Option<ThrowOutcome>>>,
     ) -> Self {
         let mut engine = ThrowEngine::new();
@@ -214,7 +212,7 @@ impl ThrowGame {
             target_is_dir,
             locale,
             outcome,
-            app,
+            app: None,
             clock: None,
             result_since: None,
             result_age: 0.0,
@@ -290,8 +288,31 @@ fn overlay_spec() -> OverlaySpec<ThrowGame> {
 }
 
 pub fn create(app: &mut rune::App<()>, mut game: ThrowGame) -> rune::OverlayHandle<ThrowGame> {
+    game.app = Some(app.handle());
     game.start_audio();
     app.overlay(overlay_spec(), game)
+}
+
+/// Interactive layer surfaces aren't supported by every Wayland compositor.
+pub fn run_window(mut game: ThrowGame, real_selection: bool) {
+    let mut spec = rune::AppSpec::new("Throw to Trash", (1024., 720.), || unreachable!(), view);
+    spec.poll = Some(|game, now, tx| {
+        let changed = poll(game, now, tx);
+        if game.reported {
+            tx.quit();
+        }
+        changed
+    });
+    spec.on_key = Some(on_key);
+    game.start_audio();
+    let mut app = rune::App::new(spec)
+        .init(move || game)
+        .transparent(true)
+        .full_screen(true);
+    if real_selection {
+        app = app.args([]);
+    }
+    app.run();
 }
 
 fn on_availability(game: &mut ThrowGame, availability: Availability, _tx: &mut Tx) {

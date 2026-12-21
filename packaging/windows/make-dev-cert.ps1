@@ -2,7 +2,7 @@
 param(
     [string]$Publisher = "CN=ThrowToTrash Dev",
     [string]$OutDir = "$PSScriptRoot\..\out",
-    [string]$Password = "throwtrash-dev"
+    [Parameter(Mandatory = $true)][string]$Password
 )
 
 $ErrorActionPreference = 'Stop'
@@ -20,8 +20,6 @@ $cer = Join-Path $outDirFull 'ThrowToTrash.Dev.cer'
 $secure = ConvertTo-SecureString -String $Password -Force -AsPlainText
 Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $secure | Out-Null
 Export-Certificate -Cert $cert -FilePath $cer | Out-Null
-Import-Certificate -FilePath $cer -CertStoreLocation 'Cert:\CurrentUser\TrustedPeople' | Out-Null
-Write-Host "Development certificate created and trusted for the current user."
+Write-Host "Development certificate created. Trust has not been changed."
 Write-Host "  PFX: $pfx"
 Write-Host "  CER: $cer"
-Write-Host "  Password: $Password"

@@ -41,7 +41,7 @@ $appManifestPath = Join-Path $PSScriptRoot 'app.manifest'
 if (Test-Path -LiteralPath $appManifestPath) {
     $appManifest = Get-Content -LiteralPath $appManifestPath -Raw
     if ($appManifest -notmatch 'publisher="([^"]+)"') { throw 'app.manifest publisher not found.' }
-    $manifestPublisher = $Matches[1]
+    $manifestPublisher = [System.Net.WebUtility]::HtmlDecode($Matches[1])
     if ($appManifest -notmatch 'packageName="([^"]+)"') { throw 'app.manifest packageName not found.' }
     $manifestPackageName = $Matches[1]
     if ($appManifest -notmatch 'applicationId="([^"]+)"') { throw 'app.manifest applicationId not found.' }
@@ -52,7 +52,8 @@ if (Test-Path -LiteralPath $appManifestPath) {
 }
 
 $template = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'AppxManifest.template.xml') -Raw
-$manifest = $template.Replace('{{PUBLISHER}}', $Publisher).Replace('{{NAME}}', $PackageName).Replace('{{APP_ID}}', $ApplicationId).Replace('{{VERSION}}', $Version)
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Assets') -Destination $stage -Recurse
+$manifest = $template.Replace('{{PUBLISHER}}', [System.Security.SecurityElement]::Escape($Publisher)).Replace('{{NAME}}', $PackageName).Replace('{{APP_ID}}', $ApplicationId).Replace('{{VERSION}}', $Version)
 Set-Content -LiteralPath (Join-Path $stage 'AppxManifest.xml') -Value $manifest -Encoding UTF8 -NoNewline
 
 $msix = Join-Path $outDirFull 'ThrowToTrash.Identity.msix'

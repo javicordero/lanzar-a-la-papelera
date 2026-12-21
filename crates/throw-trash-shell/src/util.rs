@@ -3,14 +3,19 @@ use std::mem::size_of;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::PathBuf;
 
+use windows::Win32::Foundation::HMODULE;
 use windows::Win32::Foundation::POINT;
 use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
 };
 use windows::Win32::System::Com::{CoTaskMemAlloc, CoTaskMemFree};
-use windows::Win32::System::LibraryLoader::GetModuleFileNameW;
+use windows::Win32::System::LibraryLoader::{
+    GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+    GetModuleFileNameW, GetModuleHandleExW,
+};
 use windows::Win32::UI::Shell::{IShellItemArray, SIGDN_FILESYSPATH};
 use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+use windows::core::PCWSTR;
 use windows::core::PWSTR;
 
 pub fn wide(text: &str) -> Vec<u16> {
@@ -68,11 +73,23 @@ pub fn alloc_pwstr(text: &str) -> PWSTR {
     }
 }
 
-pub fn module_path() -> PathBuf {
+pub fn module_path() -> Option<PathBuf> {
     let mut buffer = vec![0u16; 32_768];
-    let len = unsafe { GetModuleFileNameW(None, &mut buffer) } as usize;
-    let len = len.min(buffer.len());
-    PathBuf::from(OsString::from_wide(&buffer[..len]))
+    // The host can be regsvr32, Explorer or the packaged COM surrogate.
+    let mut module = HMODULE::default();
+    unsafe {
+        GetModuleHandleExW(
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            PCWSTR(module_path as *const () as *const u16),
+            &mut module,
+        )
+        .ok()?;
+    }
+    let len = unsafe { GetModuleFileNameW(Some(module), &mut buffer) } as usize;
+    if len == 0 || len >= buffer.len() {
+        return None;
+    }
+    Some(PathBuf::from(OsString::from_wide(&buffer[..len])))
 }
 
 pub fn exe_path() -> PathBuf {
@@ -82,9 +99,8 @@ pub fn exe_path() -> PathBuf {
         return path;
     }
     module_path()
-        .parent()
-        .map(|dir| dir.join("throw-trash.exe"))
-        .unwrap_or_else(|| PathBuf::from("throw-trash.exe"))
+        .map(|dll| dll.with_file_name("throw-trash.exe"))
+        .unwrap_or_default()
 }
 
 pub fn icon_location() -> String {
@@ -92,7 +108,7 @@ pub fn icon_location() -> String {
     if exe.is_file() {
         format!("{},0", exe.display())
     } else {
-        format!("{},0", module_path().display())
+        String::new()
     }
 }
 
@@ -106,7 +122,7 @@ pub fn extract_paths(items: &IShellItemArray) -> Vec<PathBuf> {
         let Ok(name) = (unsafe { item.GetDisplayName(SIGDN_FILESYSPATH) }) else {
             continue;
         };
-        let text = unsafe { name.to_string() }.unwrap_or_default();
+        let text = unsafe { OsString::from_wide(name.as_wide()) };
         unsafe { CoTaskMemFree(Some(name.0.cast::<c_void>())) };
         if !text.is_empty() {
             paths.push(PathBuf::from(text));

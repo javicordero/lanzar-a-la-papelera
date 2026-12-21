@@ -76,7 +76,7 @@ fn notify_shell() {
 
 /// Register the classic per-user context-menu handler under HKCU.
 pub fn register_classic() -> Result<(), String> {
-    let dll = util::module_path();
+    let dll = util::module_path().ok_or("Could not locate the shell DLL")?;
     let dll = dll.to_string_lossy().into_owned();
     let clsid = util::guid_string(&crate::CLSID_CLASSIC);
     let class_key = format!("Software\\Classes\\CLSID\\{clsid}");

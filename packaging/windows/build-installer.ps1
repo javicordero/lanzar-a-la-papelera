@@ -5,6 +5,7 @@ param(
     [string]$CertPassword = "",
     [string]$Publisher = "CN=ThrowToTrash Dev",
     [string]$Version = "0.1.0.0",
+    [switch]$ClassicOnly,
     [switch]$SkipBuild
 )
 
@@ -13,6 +14,10 @@ $RepoRoot = Split-Path $PSScriptRoot -Parent
 $RepoRoot = Split-Path $RepoRoot -Parent
 Set-Location $RepoRoot
 
+if ($ClassicOnly -and $CertPfx) { throw 'Choose either -ClassicOnly or -CertPfx.' }
+if (-not $ClassicOnly -and [string]::IsNullOrWhiteSpace($CertPfx)) {
+    throw 'The Windows 11 installer needs -CertPfx. Use -ClassicOnly explicitly for the legacy installer.'
+}
 if (-not $SkipBuild) {
     cargo build --release --locked -p throw-trash -p throw-trash-shell
     if ($LASTEXITCODE -ne 0) { throw "cargo build failed with exit code $LASTEXITCODE" }
@@ -42,7 +47,10 @@ if ([string]::IsNullOrWhiteSpace($isccPath)) {
     throw 'ISCC.exe not found. Install Inno Setup 6 or pass -Iscc <path>.'
 }
 
-& $isccPath (Join-Path $PSScriptRoot 'throw-trash.iss')
+$compilerArgs = @()
+if (-not $ClassicOnly) { $compilerArgs += '/DModern' }
+$compilerArgs += (Join-Path $PSScriptRoot 'throw-trash.iss')
+& $isccPath @compilerArgs
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
 
 $artifact = Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '..\out') -Filter '*.exe' -File |
