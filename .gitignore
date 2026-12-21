@@ -1,0 +1,8 @@
+/target
+/packaging/out
+/packaging/windows/out
+*.msix
+*.pfx
+*.cer
+bin/
+obj/
