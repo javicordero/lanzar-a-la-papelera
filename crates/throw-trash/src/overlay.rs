@@ -3,12 +3,15 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rune::{
-    AppHandle, Availability, Cx, Drag, El, Key, KeyEvent, OverlayInput, OverlayOptions,
-    OverlayPlacement, OverlaySpec, Phase, Pixels, PointerPress, SurfaceFit, Tx, WaylandLayer, col,
-    el, row,
+    AppHandle, AudioClip, AudioClipPlayer, Availability, Cx, Drag, El, Key, KeyEvent, OverlayInput,
+    OverlayOptions, OverlayPlacement, OverlaySpec, Phase, Pixels, PointerPress, SurfaceFit, Tx,
+    WaylandLayer, col, el, row,
 };
 use throw_trash_core::i18n::{Locale, text};
-use throw_trash_core::{ThrowEngine, ThrowOutcome, ThrowPhase, ball_diameter, bin_layout};
+use throw_trash_core::{
+    SCORE_HOLD, ThrowCue, ThrowCueKind, ThrowEngine, ThrowOutcome, ThrowPhase, ball_diameter,
+    bin_layout,
+};
 
 use crate::theme::{self, Appearance};
 use crate::ui::{Ink, glyph, icons, txt};
@@ -16,19 +19,159 @@ use crate::ui::{Ink, glyph, icons, txt};
 thread_local! {
     static BALL: Pixels = artwork(include_bytes!("../../../assets/throw/paper.png"));
     static BIN: Pixels = artwork(include_bytes!("../../../assets/throw/basket.png"));
+    static BIN_PAPERS: [Pixels; BIN_PAPER_COLORS.len()] = decorative_papers();
 }
+
+/// Tints for the crumpled paper balls already lying at the bottom of the bin.
+const BIN_PAPER_COLORS: [[f32; 3]; 5] = [
+    [1.00, 0.53, 0.46], // coral
+    [0.42, 0.90, 0.74], // mint
+    [1.00, 0.80, 0.38], // butter
+    [0.66, 0.56, 1.00], // lavender
+    [0.42, 0.70, 1.00], // sky
+];
 
 fn artwork(bytes: &[u8]) -> Pixels {
     let (w, h, rgba) = rune::image::png_rgba_bytes(bytes).expect("bundled throw artwork");
     Pixels::from_rgba(w, h, rgba)
 }
 
-/// How long the scored ball stays visible before the overlay exits and the
-/// Recycle Bin operation starts.
-pub const SCORE_HOLD: f64 = 0.65;
+/// Recolour the paper texture while keeping its creases and highlights.
+fn tinted_paper(width: u32, height: u32, rgba: &[u8], color: [f32; 3]) -> Pixels {
+    let mut tinted = Vec::with_capacity(rgba.len());
+    for pixel in rgba.as_chunks::<4>().0 {
+        let r = f32::from(pixel[0]) / 255.0;
+        let g = f32::from(pixel[1]) / 255.0;
+        let b = f32::from(pixel[2]) / 255.0;
+        let lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        let shade = (0.10 + 1.10 * (lum / 0.60).max(0.0).powf(1.15)).clamp(0.0, 1.25);
+        let channel = |c: f32| ((c * shade).clamp(0.0, 1.0) * 255.0).round() as u8;
+        tinted.extend_from_slice(&[
+            channel(color[0]),
+            channel(color[1]),
+            channel(color[2]),
+            pixel[3],
+        ]);
+    }
+    Pixels::from_rgba(width, height, tinted)
+}
+
+fn decorative_papers() -> [Pixels; BIN_PAPER_COLORS.len()] {
+    let (w, h, rgba) =
+        rune::image::png_rgba_bytes(include_bytes!("../../../assets/throw/paper.png"))
+            .expect("bundled throw artwork");
+    std::array::from_fn(|index| tinted_paper(w, h, &rgba, BIN_PAPER_COLORS[index]))
+}
 /// Duration of the actual-icon-to-paper-ball intro.
 pub const INTRO_DURATION: f32 = 1.32;
 const INTRO_BALL_SPIN: f32 = 1.15;
+
+fn load_sound_player(bytes: &[u8]) -> Option<AudioClipPlayer> {
+    let clip = AudioClip::from_wav_bytes(bytes).ok()?;
+    AudioClipPlayer::open(clip).ok()
+}
+
+/// One-shot players for the paper throw sound effects.
+struct SfxPlayers {
+    crumple: Option<AudioClipPlayer>,
+    whoosh: Option<AudioClipPlayer>,
+    bounce: Option<AudioClipPlayer>,
+    rim: Option<AudioClipPlayer>,
+    bin_entry: Option<AudioClipPlayer>,
+    bin_bottom: Option<AudioClipPlayer>,
+}
+
+impl SfxPlayers {
+    fn open() -> Self {
+        Self {
+            crumple: load_sound_player(&include_bytes!("../../../assets/throw/crumple.wav")[..]),
+            whoosh: load_sound_player(&include_bytes!("../../../assets/throw/whoosh.wav")[..]),
+            bounce: load_sound_player(&include_bytes!("../../../assets/throw/bounce.wav")[..]),
+            rim: load_sound_player(&include_bytes!("../../../assets/throw/rim.wav")[..]),
+            bin_entry: load_sound_player(
+                &include_bytes!("../../../assets/throw/bin-entry.wav")[..],
+            ),
+            bin_bottom: load_sound_player(
+                &include_bytes!("../../../assets/throw/bin-bottom.wav")[..],
+            ),
+        }
+    }
+
+    fn players(&self) -> [&Option<AudioClipPlayer>; 6] {
+        [
+            &self.crumple,
+            &self.whoosh,
+            &self.bounce,
+            &self.rim,
+            &self.bin_entry,
+            &self.bin_bottom,
+        ]
+    }
+
+    fn stop_all(&self) {
+        for player in self.players().into_iter().flatten() {
+            player.stop();
+        }
+    }
+
+    fn replay(player: &Option<AudioClipPlayer>, volume: f32) {
+        if let Some(player) = player {
+            player.stop();
+            player.set_volume(volume.clamp(0.0, 1.0));
+            player.play();
+        }
+    }
+
+    fn play_cues(&self, cues: Vec<ThrowCue>) {
+        for cue in cues {
+            match cue.kind {
+                ThrowCueKind::Surface => {
+                    Self::replay(&self.bounce, (cue.speed / 900.0).clamp(0.28, 1.0));
+                }
+                ThrowCueKind::Rim => {
+                    Self::replay(&self.rim, (cue.speed / 700.0).clamp(0.55, 1.0));
+                }
+                ThrowCueKind::BinWall => {
+                    Self::replay(&self.rim, (cue.speed / 1100.0).clamp(0.25, 0.62));
+                }
+                ThrowCueKind::BinEntry => Self::replay(&self.bin_entry, 1.0),
+                ThrowCueKind::BinBottom => Self::replay(&self.bin_bottom, 1.0),
+            }
+        }
+    }
+}
+
+/// Lazily opened overlay sound effects; previews and tests keep it absent.
+#[derive(Default)]
+struct ThrowSfx {
+    players: Option<SfxPlayers>,
+}
+
+impl ThrowSfx {
+    fn start_intro(&mut self) {
+        let players = self.players.get_or_insert_with(SfxPlayers::open);
+        players.stop_all();
+        SfxPlayers::replay(&players.crumple, 1.0);
+    }
+
+    fn play_whoosh(&self) {
+        if let Some(players) = &self.players {
+            SfxPlayers::replay(&players.whoosh, 1.0);
+        }
+    }
+
+    fn play_cues(&self, cues: Vec<ThrowCue>) {
+        if let Some(players) = &self.players {
+            players.play_cues(cues);
+        }
+    }
+
+    fn stop_all(&self) {
+        if let Some(players) = &self.players {
+            players.stop_all();
+        }
+    }
+}
 
 /// Live state of the overlay surface.
 pub struct ThrowGame {
@@ -45,6 +188,7 @@ pub struct ThrowGame {
     result_since: Option<f64>,
     result_age: f32,
     reported: bool,
+    sfx: Option<ThrowSfx>,
     viewport: Cell<(f32, f32)>,
 }
 
@@ -75,8 +219,14 @@ impl ThrowGame {
             result_since: None,
             result_age: 0.0,
             reported: false,
+            sfx: None,
             viewport: Cell::new((1200.0, 800.0)),
         }
+    }
+
+    fn start_audio(&mut self) {
+        let sfx = self.sfx.get_or_insert_with(ThrowSfx::default);
+        sfx.start_intro();
     }
 
     fn report(&mut self, outcome: ThrowOutcome) {
@@ -95,6 +245,9 @@ impl ThrowGame {
     fn cancel(&mut self) {
         if self.engine.outcome.is_some() || self.reported {
             return;
+        }
+        if let Some(sfx) = &self.sfx {
+            sfx.stop_all();
         }
         self.engine.phase = ThrowPhase::Done;
         self.report(ThrowOutcome::Cancelled);
@@ -115,6 +268,7 @@ impl ThrowGame {
             result_since: None,
             result_age: 0.0,
             reported: false,
+            sfx: None,
             viewport: Cell::new((1200.0, 800.0)),
         }
     }
@@ -135,7 +289,8 @@ fn overlay_spec() -> OverlaySpec<ThrowGame> {
         .on_availability(on_availability)
 }
 
-pub fn create(app: &mut rune::App<()>, game: ThrowGame) -> rune::OverlayHandle<ThrowGame> {
+pub fn create(app: &mut rune::App<()>, mut game: ThrowGame) -> rune::OverlayHandle<ThrowGame> {
+    game.start_audio();
     app.overlay(overlay_spec(), game)
 }
 
@@ -186,6 +341,9 @@ fn on_drag(game: &mut ThrowGame, drag: &mut Drag, tx: &mut Tx) {
             if game.engine.phase == ThrowPhase::Aiming {
                 game.engine.update_drag(x, y);
                 if game.engine.end_drag() {
+                    if let Some(sfx) = &game.sfx {
+                        sfx.play_whoosh();
+                    }
                     game.clock = None;
                     tx.wake_after(Duration::ZERO);
                 }
@@ -228,6 +386,10 @@ fn poll(game: &mut ThrowGame, now: f64, tx: &mut Tx) -> bool {
             };
             if dt > 0.0 {
                 game.engine.step(dt, viewport);
+                let cues = game.engine.take_cues();
+                if let Some(sfx) = &game.sfx {
+                    sfx.play_cues(cues);
+                }
             }
             tx.instant();
             match game.engine.phase {
@@ -310,7 +472,11 @@ fn view(game: &ThrowGame, cx: &mut Cx<ThrowGame>) -> El {
         .touch_drags_at_once()
         .on_secondary_press(on_secondary);
 
-    root = root.child(bin_view(game, width, height));
+    let bin_in_front = game.engine.inside_bin || game.engine.phase == ThrowPhase::Scored;
+    root = root.child(bin_papers_view(game, width, height));
+    if !bin_in_front {
+        root = root.child(bin_view(game, width, height));
+    }
 
     let trail_len = game.engine.trail.len();
     for (index, point) in game.engine.trail.iter().enumerate() {
@@ -382,7 +548,7 @@ fn view(game: &ThrowGame, cx: &mut Cx<ThrowGame>) -> El {
         root = root.child(intro_scene(game, width, height, ball_d));
     } else if matches!(
         game.engine.phase,
-        ThrowPhase::Ready | ThrowPhase::Aiming | ThrowPhase::Flying
+        ThrowPhase::Ready | ThrowPhase::Aiming | ThrowPhase::Flying | ThrowPhase::Scored
     ) {
         root = root.child(ball_shape(
             game.engine.ball,
@@ -393,11 +559,18 @@ fn view(game: &ThrowGame, cx: &mut Cx<ThrowGame>) -> El {
         ));
     }
 
+    // Once the ball passes the rim, the mesh basket is drawn in front of it so
+    // the paper ball visibly falls to the bottom inside the bin.
+    if bin_in_front {
+        root = root.child(bin_view(game, width, height));
+    }
+
     // Minimal chrome: only the exit button and its Esc hint, above the playfield.
     if matches!(
         game.engine.phase,
         ThrowPhase::Intro | ThrowPhase::Ready | ThrowPhase::Aiming | ThrowPhase::Flying
-    ) {
+    ) && !game.engine.inside_bin
+    {
         root = root.child(exit_controls(width, p, game.locale));
     }
 
@@ -532,22 +705,112 @@ fn exit_controls(width: f32, p: &theme::Palette, locale: Locale) -> El {
         )
 }
 
+fn bin_wobble(game: &ThrowGame) -> f32 {
+    if game.engine.phase == ThrowPhase::Scored {
+        (game.result_age * 28.0).sin() * (-game.result_age * 4.5).exp() * 0.14
+    } else {
+        0.0
+    }
+}
+
 fn bin_view(game: &ThrowGame, width: f32, height: f32) -> El {
     let layout = bin_layout(game.engine.bin_x, game.engine.bin_y, width, height);
     let scale = layout.bin_w / 140.0;
     let side = 200.0 * scale;
     let left = layout.cx - 100.0 * scale;
     let top = layout.mouth_y - 30.0 * scale;
-    let wobble = if game.engine.phase == ThrowPhase::Scored {
-        (game.result_age * 28.0).sin() * (-game.result_age * 4.5).exp() * 0.14
-    } else {
-        0.0
-    };
     BIN.with(|img| el().size(side, side).pixels_fit(img, SurfaceFit::Fit))
         .key("throw/bin")
         .pin(Some(left), Some(top), None, None)
-        .rotate(wobble)
+        .rotate(bin_wobble(game))
         .origin(0.5, 0.84)
+}
+
+/// Upper resting point for a circle of radius `radius` on top of two other circles.
+fn rest_on_pair(a: [f32; 3], b: [f32; 3], radius: f32) -> [f32; 2] {
+    let dx = b[0] - a[0];
+    let dy = b[1] - a[1];
+    let distance = (dx * dx + dy * dy).sqrt().max(1e-4);
+    let ra = a[2] + radius;
+    let rb = b[2] + radius;
+    let along = (ra * ra - rb * rb + distance * distance) / (2.0 * distance);
+    let height = (ra * ra - along * along).max(0.0).sqrt();
+    let mid_x = a[0] + along * dx / distance;
+    let mid_y = a[1] + along * dy / distance;
+    let first = [
+        mid_x - height * dy / distance,
+        mid_y + height * dx / distance,
+    ];
+    let second = [
+        mid_x + height * dy / distance,
+        mid_y - height * dx / distance,
+    ];
+    if first[1] <= second[1] { first } else { second }
+}
+
+/// Decorative crumpled paper balls already piled at the bottom of the bin:
+/// (tint index, centre x, centre y, diameter, spin).
+fn bin_decor_balls(
+    layout: &throw_trash_core::BinLayout,
+    ball_d: f32,
+) -> [(usize, f32, f32, f32, f32); 5] {
+    let wall = (layout.body_w * 0.14).clamp(6.0, 16.0);
+    let inner_left = layout.cx - layout.body_w * 0.5 + wall;
+    let inner_w = (layout.body_w - 2.0 * wall).max(1.0);
+    let floor_y = layout.mouth_y + layout.body_h - wall;
+
+    let r_a = ball_d * 0.335;
+    let r_b = ball_d * 0.30;
+    let r_c = ball_d * 0.26;
+    let r_d = ball_d * 0.19;
+    let r_e = ball_d * 0.18;
+
+    let a = [inner_left + inner_w * 0.28, floor_y - r_a, r_a];
+    let b = [inner_left + inner_w * 0.73, floor_y - r_b, r_b];
+    let c = rest_on_pair(a, b, r_c);
+    let d = rest_on_pair(a, [c[0], c[1], r_c], r_d);
+    let e = rest_on_pair(b, [c[0], c[1], r_c], r_e);
+
+    [
+        (0, a[0], a[1], r_a * 2.0, -0.28),
+        (1, b[0], b[1], r_b * 2.0, 0.38),
+        (2, c[0], c[1], r_c * 2.0, -0.10),
+        (3, d[0], d[1], r_d * 2.0, 0.49),
+        (4, e[0], e[1], r_e * 2.0, -0.45),
+    ]
+}
+
+fn bin_papers_view(game: &ThrowGame, width: f32, height: f32) -> El {
+    let layout = bin_layout(game.engine.bin_x, game.engine.bin_y, width, height);
+    let scale = layout.bin_w / 140.0;
+    let side = 200.0 * scale;
+    let left = layout.cx - 100.0 * scale;
+    let top = layout.mouth_y - 30.0 * scale;
+    let mut stack = el()
+        .key("throw/bin-papers")
+        .size(side, side)
+        .pin(Some(left), Some(top), None, None)
+        .rotate(bin_wobble(game))
+        .origin(0.5, 0.84);
+    for (index, (tint, x, y, diameter, spin)) in
+        bin_decor_balls(&layout, ball_diameter(width, height))
+            .into_iter()
+            .enumerate()
+    {
+        let local_left = x - left - diameter * 0.5;
+        let local_top = y - top - diameter * 0.5;
+        let paper = BIN_PAPERS
+            .with(|papers| {
+                el().size(diameter, diameter)
+                    .pixels_fit(&papers[tint], SurfaceFit::Fit)
+            })
+            .key(format!("throw/bin-paper-{index}"))
+            .pin(Some(local_left), Some(local_top), None, None)
+            .rotate(spin)
+            .origin(0.5, 0.5);
+        stack = stack.child(paper);
+    }
+    stack
 }
 
 fn ball_shape(center: [f32; 2], viewport: (f32, f32), ball_d: f32, spin: f32, scale: f32) -> El {
@@ -674,8 +937,88 @@ mod tests {
         let _ = rt.frame(0.0);
         assert!(rt.find("throw/result").is_none());
         assert!(rt.find("throw/hud").is_none());
-        assert!(rt.find("throw/ball").is_none());
+        assert!(rt.find("throw/ball").is_some());
+        assert!(rt.find("throw/bin").is_some());
         assert!(rt.find("throw/exit").is_none());
+    }
+
+    #[test]
+    fn bin_starts_with_a_pile_of_colourful_paper_balls() {
+        let game = ThrowGame::preview(Appearance::Dark, BIN_X);
+        let mut rt = Runtime::new(game, view, (1200.0, 800.0), Env::new(true, 1.0));
+        let _ = rt.frame(0.0);
+        let layout = bin_layout(BIN_X, throw_trash_core::BIN_MOUTH_Y, 1200.0, 800.0);
+        let mut sizes = Vec::new();
+        for index in 0..5 {
+            let key = format!("throw/bin-paper-{index}");
+            let element = rt
+                .elements()
+                .into_iter()
+                .find(|element| element.key.as_deref() == Some(key.as_str()))
+                .unwrap_or_else(|| panic!("missing {key}"));
+            let [_, _, width, _] = element.target;
+            sizes.push(width);
+            let (x, y) = element_center(&rt, &key);
+            assert!(
+                (x - layout.cx).abs() < layout.body_w * 0.5,
+                "{key} inside bin horizontally: {x}"
+            );
+            assert!(
+                y > layout.mouth_y && y < layout.mouth_y + layout.body_h,
+                "{key} inside bin body: {y}"
+            );
+        }
+        sizes.sort_by(f32::total_cmp);
+        for pair in sizes.windows(2) {
+            assert!(pair[1] > pair[0] + 1.0, "varied sizes: {sizes:?}");
+        }
+        for (index, color) in BIN_PAPER_COLORS.iter().enumerate() {
+            for other in BIN_PAPER_COLORS.iter().skip(index + 1) {
+                assert_ne!(color, other);
+            }
+        }
+        let keys: Vec<_> = rt
+            .elements()
+            .into_iter()
+            .filter_map(|element| element.key)
+            .collect();
+        let papers = keys
+            .iter()
+            .position(|key| key == "throw/bin-papers")
+            .expect("paper pile mounted");
+        let bin = keys
+            .iter()
+            .position(|key| key == "throw/bin")
+            .expect("bin mounted");
+        assert!(papers < bin, "papers sit behind the mesh: {keys:?}");
+    }
+
+    #[test]
+    fn cancelling_cannot_stop_a_ball_already_inside_the_bin() {
+        let mut game = ThrowGame::preview(Appearance::Dark, BIN_X);
+        game.engine.phase = ThrowPhase::Flying;
+        game.engine.inside_bin = true;
+        game.engine.outcome = Some(ThrowOutcome::Scored);
+        game.cancel();
+        assert_eq!(*game.outcome.lock().unwrap(), None);
+        assert_eq!(game.engine.phase, ThrowPhase::Flying);
+    }
+
+    #[test]
+    fn bundled_throw_sounds_decode() {
+        for bytes in [
+            &include_bytes!("../../../assets/throw/crumple.wav")[..],
+            &include_bytes!("../../../assets/throw/whoosh.wav")[..],
+            &include_bytes!("../../../assets/throw/bounce.wav")[..],
+            &include_bytes!("../../../assets/throw/rim.wav")[..],
+            &include_bytes!("../../../assets/throw/bin-entry.wav")[..],
+            &include_bytes!("../../../assets/throw/bin-bottom.wav")[..],
+        ] {
+            let clip = AudioClip::from_wav_bytes(bytes).expect("bundled throw sound");
+            assert_eq!(clip.sample_rate(), 48_000);
+            assert_eq!(clip.channels(), 2);
+            assert!(clip.duration().as_millis() >= 150);
+        }
     }
 
     #[test]

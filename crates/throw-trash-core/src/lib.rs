@@ -6,6 +6,6 @@ pub mod i18n;
 pub mod payload;
 
 pub use engine::{
-    BALL_START, BIN_MOUTH_Y, BIN_X, BinLayout, ThrowEngine, ThrowOutcome, ThrowPhase,
-    ball_diameter, bin_layout,
+    BALL_START, BIN_MOUTH_Y, BIN_X, BinLayout, SCORE_HOLD, ThrowCue, ThrowCueKind, ThrowEngine,
+    ThrowOutcome, ThrowPhase, ball_diameter, bin_layout,
 };
