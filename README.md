@@ -4,7 +4,7 @@
 
 <p align="center"><strong>Convierte archivos en bolas de papel y tíralos a la papelera.</strong></p>
 
-<p align="center">Extensión del menú contextual del Explorador de Windows con superposición a pantalla completa · Utilidad independiente · Experimental</p>
+<p align="center">Acción del menú contextual para Linux y Windows con superposición a pantalla completa · Utilidad independiente · Experimental</p>
 
 <p align="center">
   <a href="Cargo.toml"><img alt="Rust + Rune" src="https://img.shields.io/badge/Rust-Rune-5542BA?style=flat-square&amp;labelColor=141724&amp;logo=rust&amp;logoColor=B9A5FF"></a>
@@ -18,9 +18,9 @@
 
 ## Qué es
 
-No es una aplicación con ventana principal ni un plugin de otro programa: es una **utilidad independiente para Windows** formada por dos piezas:
+Es una **utilidad independiente para Linux y Windows** con dos piezas:
 
-- Una **extensión del menú contextual del Explorador de archivos** (COM clásico `IContextMenu` + `IShellExtInit`, o `IExplorerCommand` para el menú moderno de Windows 11 con un paquete sparse MSIX firmado).
+- Una **acción del gestor de archivos** en Linux o una extensión del Explorador de Windows (COM clásico `IContextMenu` + `IShellExtInit`, o `IExplorerCommand` para el menú moderno de Windows 11 con un paquete sparse MSIX firmado).
 - Una **superposición Rune** a pantalla completa y sin ventana principal. Al elegir **Lanzar a la papelera** / **Throw to Trash**, el archivo o la selección se convierte en una bola de papel arrugada; se arrastra hacia arriba, vuela, rebota y, si cae dentro de la papelera hasta el fondo, la selección se manda a la Papelera de reciclaje. Si falla, la bola se queda en pantalla para volver a lanzarla; `Esc`, clic derecho o la **X** cancelan sin tocar nada.
 
 No depende de Cajonera y puede instalarse por separado. En Windows 11 la extensión clásica aparece en **Mostrar más opciones** (menú secundario) sin necesidad de certificado; el menú principal moderno requiere el paquete firmado.
@@ -41,160 +41,126 @@ Implementado en este repositorio:
   - `IExplorerCommand` para el menú moderno de Windows 11 mediante sparse package.
 - Instalador Inno Setup por usuario, scripts de empaquetado y firma, y manifiesto de identidad MSIX de ejemplo.
 - Extracción del icono o miniatura real con `IShellItemImageFactory` y reciclaje mediante la crate `trash`.
-- Textos en **español** e **inglés** (según el idioma de Windows; se puede forzar con `THROW_TRASH_LANG=es` o `THROW_TRASH_LANG=en`).
+- Textos en **español** e **inglés** (según el idioma del sistema; se puede forzar con `THROW_TRASH_LANG=es` o `THROW_TRASH_LANG=en`).
+
+En Linux se han probado KIO y el lanzamiento en X11 virtual. Faltan pruebas visuales nativas en los demás gestores y compositores.
 
 **Pendiente de validar en una máquina Windows 11 física:** registro COM en el Explorador, extracción visual del icono o miniatura, superposición transparente con DirectComposition, teclado `Esc` en la superposición y registro del sparse package. El código Windows se ha comprobado con `cargo check` para `x86_64-pc-windows-gnu` y las pruebas del motor pasan en Linux; este entorno de desarrollo es Linux. No hay releases publicadas todavía.
 
 ## Instalar con IA
 
-**Windows 11 x64.** Copia este bloque en un agente con acceso a PowerShell y al repositorio privado. La integración con el Explorador aún no se ha validado en un Windows físico; si falta una dependencia o un paso falla, el agente debe decírtelo y detenerse.
-
 ```text
-Instala Lanzar a la papelera para mi usuario de Windows 11 x64 desde el
-repositorio privado https://github.com/javicordero/lanzar-a-la-papelera
-(rama main). Necesitas acceso al repositorio.
-Comprueba que están Git, rustup con Rust 1.100.1 (rust-toolchain.toml lo fija),
-Visual Studio Build Tools 2022 con "Desarrollo para escritorio con C++" y el
-Windows SDK. Usa una copia limpia sin sobrescribir mi trabajo. No uses sudo,
-no cambies asociaciones ni instales certificados.
-Desde la raíz del repositorio en PowerShell ejecuta:
-cargo test --workspace
-cargo build --release --locked -p throw-trash -p throw-trash-shell
-powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1
-Comprueba que existen:
-target\release\throw-trash.exe
-target\release\throw-trash-shell.dll
-%LOCALAPPDATA%\Programs\lanzar-a-la-papelera\throw-trash-shell.dll
-y que responde:
-reg query "HKCU\Software\Classes\*\shellex\ContextMenuHandlers\ThrowToTrash"
-Si el Explorador no muestra la opción, reinícialo:
-Stop-Process -Name explorer -Force
-Puedes comprobar la superposición sin tocar archivos con:
-.\target\release\throw-trash.exe --demo
-Pide al usuario que haga clic derecho en un archivo y elija "Lanzar a la papelera"
-en "Mostrar más opciones". Dime cómo probarlo o qué falta.
+Instala Lanzar a la papelera para mi usuario desde el repositorio. Usa Rust
+1.100.1 y cargo test --workspace --locked. En Linux compila throw-trash en
+release y ejecuta python3 packaging/linux/install.py. Comprueba los gestores
+detectados y avisa si faltan los módulos de Python. En Windows 11 usa la
+integración moderna con el MSIX firmado y comprueba el paquete registrado.
+Si falta el certificado o el paquete, detente y avísame. No instales
+certificados, no cambies asociaciones ni cierres el gestor sin permiso.
+Prueba solo con --demo o archivos temporales.
 ```
 
 ## Instalación manual
 
-### Windows 11 x64
+### Linux
 
-Requisitos:
+**Desde el paquete Linux:** descomprime el `.tar.gz`, entra en `throw-trash` y ejecuta `python3 install.py`. Para quitarlo usa `python3 install.py --uninstall`. Se necesita Python 3.9 o posterior y una sesión gráfica. El binario requiere bibliotecas del sistema compatibles con el equipo de compilación.
 
-- Git para Windows y acceso al repositorio privado (con `gh auth login` o tus credenciales de Git).
-- rustup con el toolchain de Rust **1.100.1** que fija `rust-toolchain.toml`. En Windows se usa el objetivo MSVC.
-- **Visual Studio Build Tools 2022** con la carga de trabajo **Desarrollo para escritorio con C++** y el **Windows SDK**.
-- Opcional: GitHub CLI para clonar el repositorio privado con `gh repo clone`.
+**Desde el repositorio:**
 
-```powershell
-gh auth login
-gh repo clone javicordero/lanzar-a-la-papelera
-cd lanzar-a-la-papelera
+```bash
+cargo build --release --locked -p throw-trash
+python3 packaging/linux/install.py
 ```
 
-Si no usas GitHub CLI, clona la URL privada con tus credenciales:
+El instalador escribe en `$XDG_DATA_HOME` (por defecto `~/.local/share`) y, para Thunar, en `$XDG_CONFIG_HOME/Thunar/uca.xml` (por defecto `~/.config/Thunar/uca.xml`). Detecta ejecutables en el `PATH`. Cierra y vuelve a abrir el gestor, incluidos sus procesos en segundo plano, si no aparece el cambio.
 
-```powershell
-git clone https://github.com/javicordero/lanzar-a-la-papelera.git
-cd lanzar-a-la-papelera
+| Gestor | Integración y requisitos |
+|---|---|
+| Dolphin y vistas de carpetas de Plasma | Menú de servicio KIO de primer nivel. También se instala si se detecta `plasmashell`. |
+| Nautilus | Proveedor de menú. Requiere `nautilus-python` o `python3-nautilus` según la distribución. |
+| Nemo | Acción de Nemo. |
+| Thunar | Acción personalizada de `thunar-uca`. Cierra su editor de acciones antes de instalar. |
+| Caja | Proveedor de menú. Requiere `caja-python` o `python3-caja`. |
+| PCManFM-Qt | Acción de `libfm-qt` en `file-manager/actions`. |
+| Cajonera | Ya incorpora una acción propia. El instalador conserva esa integración. |
+
+Para gestores instalados más tarde, repite el instalador. Puedes seleccionar uno o varios con `--manager dolphin --manager nemo`, o registrar los seis mediante `--all`. Las versiones aisladas en contenedores pueden carecer de acceso al ejecutable o a las extensiones del usuario. La colocación final de la acción depende de cada gestor. El fondo del escritorio solo la ofrece si usa uno de estos mecanismos para los iconos de archivos.
+
+```bash
+# Probar sin tocar archivos
+./target/release/throw-trash --demo
+# Forzar la ventana alternativa
+THROW_TRASH_FULLSCREEN=1 ./target/release/throw-trash --demo
+# Desinstalar todas las integraciones y el binario
+python3 packaging/linux/install.py --uninstall
+# Generar el paquete en packaging/out
+./packaging/linux/package.sh
 ```
 
-Compila y pasa las pruebas:
+Para integrar otro gestor que permita comandos personalizados, llama a `"$HOME/.local/share/throw-trash/throw-trash" --files` seguido de una o varias **rutas locales absolutas**, cada ruta como argumento independiente. Adapta la ruta si usas `XDG_DATA_HOME` y la sintaxis de selección al gestor. No uses `sh -c` con nombres interpolados.
+
+La superposición usa X11 o `zwlr_layer_shell_v1` en Wayland. Cuando el compositor no publica ese protocolo, se solicita una ventana transparente a pantalla completa. El compositor decide si concede transparencia, foco y pantalla completa. Linux usa un icono genérico, una posición inicial fija y la papelera de FreeDesktop. Al encestar se comprueba que las rutas sigan identificando los mismos elementos. Si hay un error de reciclaje, se informa por stderr y, si está disponible, `notify-send`. Una selección puede reciclarse parcialmente si falla un elemento.
+
+### Windows 11 x64: menú principal
+
+La compilación normal del instalador requiere un PFX de firma de código. Usa PowerShell x64, Rust MSVC 1.100.1, Visual Studio Build Tools con C++, Windows SDK e Inno Setup 6. El `publisher` de `packaging\windows\app.manifest` debe coincidir exactamente con el sujeto del certificado y con `-Publisher`. Compila de nuevo si lo cambias. Desde la raíz:
 
 ```powershell
-cargo test --workspace
+.\packaging\windows\build-installer.ps1 -CertPfx $pfx -CertPassword $password -Publisher $publisher
+```
+
+Sustituye las variables por la ruta, contraseña y sujeto de tu certificado. El instalador de `packaging\out` incluye el MSIX firmado. En Windows 11 registra `IExplorerCommand` mediante `Add-AppxPackage -ExternalLocation`, comprueba el manifiesto registrado y retira el registro clásico anterior. Un fallo de registro se muestra como error. En Windows 10 usa el menú clásico. La firma de este paso cubre el paquete de identidad; para distribución se recomienda también firmar los binarios y el instalador.
+
+**Desarrollo local en Windows 11** con la identidad predeterminada `CN=ThrowToTrash Dev`:
+
+```powershell
+$password = [guid]::NewGuid().ToString("N")
+.\packaging\windows\make-dev-cert.ps1 -Password $password
+.\packaging\windows\build-installer.ps1 -CertPfx .\packaging\out\ThrowToTrash.Dev.pfx -CertPassword $password
+```
+
+El script genera el certificado de desarrollo y exporta el PFX privado y el CER público. No los distribuyas. Para probar ese MSIX en un equipo propio, Windows debe confiar en el certificado. Solo si decides confiar en el CER que acabas de generar, revisa su huella y ejecuta en PowerShell como administrador:
+
+```powershell
+$cert = Get-PfxCertificate .\packaging\out\ThrowToTrash.Dev.cer
+$cert | Format-List Subject, Thumbprint
+Import-Certificate -FilePath .\packaging\out\ThrowToTrash.Dev.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+```
+
+Ejecuta el instalador como usuario normal. Para instalar directamente desde la compilación, usa en su lugar:
+
+```powershell
+.\packaging\windows\install.ps1 -ModernOnly -PackagePath .\packaging\out\ThrowToTrash.Identity.msix
+```
+
+Comprueba `Get-AppxPackage -Name ThrowToTrash | Format-List PackageFullName, Status` y haz clic derecho en un archivo y una carpeta locales. Si el Explorador mantiene el menú anterior, cierra sesión y vuelve a entrar. Desinstala desde Aplicaciones instaladas o, si usaste el script, con `.\packaging\windows\install.ps1 -Uninstall`. La desinstalación no retira certificados; para terminar la prueba, elimina únicamente el certificado de desarrollo por su huella en `LocalMachine\TrustedPeople` y `CurrentUser\My`, y protege o elimina el PFX.
+
+### Windows: alternativa clásica sin certificado
+
+```powershell
 cargo build --release --locked -p throw-trash -p throw-trash-shell
+.\packaging\windows\install.ps1 -NoModern
+# O construir un instalador exclusivamente clásico:
+.\packaging\windows\build-installer.ps1 -ClassicOnly
 ```
 
-Instala la extensión clásica del Explorador para tu usuario:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1
-```
-
-El script no pide administrador: copia `throw-trash.exe` y `throw-trash-shell.dll` a `%LOCALAPPDATA%\Programs\lanzar-a-la-papelera`, registra la DLL bajo `HKCU\Software\Classes` y avisa al Explorador. En Windows 11 la opción aparece en **Mostrar más opciones**.
-
-Antes de probar con archivos puedes abrir la superposición de demostración:
-
-```powershell
-.\target\release\throw-trash.exe --demo
-```
-
-`--demo` usa una selección ficticia y no modifica archivos. Después, en el Explorador, haz clic derecho sobre un archivo o carpeta, entra en **Mostrar más opciones** y elige **Lanzar a la papelera** / **Throw to Trash**.
-
-Si el Explorador no muestra la opción, reinícialo o cierra sesión y vuelve a entrar:
-
-```powershell
-Stop-Process -Name explorer -Force
-```
-
-Desinstalar:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1 -Uninstall
-```
-
-### Menú moderno de Windows 11 (experimental)
-
-El menú principal de Windows 11 exige que el comando COM tenga identidad de paquete y que el paquete sparse MSIX esté firmado con un certificado de confianza en el equipo.
-
-Para desarrollo local se puede crear un certificado autofirmado y confiarlo en `CurrentUser\TrustedPeople`:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File packaging\windows\make-dev-cert.ps1
-```
-
-Esto crea `packaging\out\ThrowToTrash.Dev.pfx` (contraseña `throwtrash-dev`) y su `.cer` público, e importa el certificado público como de confianza.
-
-Construir el paquete de identidad y el instalador con ese certificado:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File packaging\windows\build-installer.ps1 `
-  -CertPfx packaging\out\ThrowToTrash.Dev.pfx -CertPassword throwtrash-dev
-```
-
-El instalador resultante queda en `packaging\out\ThrowToTrash-0.1.0-x64-setup.exe`. Al instalarse copia el paquete `ThrowToTrash.Identity.msix`, lo registra con `Add-AppxPackage -ExternalLocation` y la opción aparece también en el menú moderno.
-
-Para producción hace falta un certificado de firma de código de confianza pública (por ejemplo, Azure Trusted Signing o uno de una CA). El `publisher` de `packaging\windows\app.manifest` (embebido en `throw-trash.exe`) debe coincidir con el `Identity Publisher` del paquete; por defecto ambos usan `CN=ThrowToTrash Dev`. Si se usa otro editor, hay que actualizar `app.manifest`, reconstruir el ejecutable y generar el paquete con el mismo valor; `build-package.ps1` comprueba que coincidan.
-
-### Instalador Inno Setup
-
-`packaging\windows\build-installer.ps1` compila el instalador por usuario con Inno Setup 6. Si se pasa `-CertPfx`, firma el sparse package y lo incluye; si no, genera un instalador con la extensión clásica. El instalador registra el comando al instalar y lo quita al desinstalar.
-
-```powershell
-powershell -ExecutionPolicy Bypass -File packaging\windows\build-installer.ps1
-```
-
-La salida queda en `packaging\out\ThrowToTrash-0.1.0-x64-setup.exe`.
-
-### Linux (solo desarrollo y pruebas del motor)
-
-La integración con el Explorador es solo de Windows, pero el motor y la superposición se pueden compilar y probar en Linux:
-
-```bash
-cargo test --workspace
-cargo build -p throw-trash
-./target/debug/throw-trash --demo
-```
-
-Para generar una captura headless con Rune:
-
-```bash
-./target/debug/throw-trash --window throw-trash --snap overlay.png --size 1200x800 --scale 1
-```
+En Windows 11 este modo aparece dentro de **Mostrar más opciones**. El ejecutable de prueba es `.\target\release\throw-trash.exe --demo`.
 
 ## Uso
 
 Con la extensión instalada:
 
-1. Haz clic derecho sobre uno o varios archivos o carpetas en el Explorador.
-2. Elige **Lanzar a la papelera** / **Throw to Trash** (en Windows 11, dentro de **Mostrar más opciones**).
+1. Haz clic derecho sobre uno o varios archivos o carpetas en el gestor de archivos.
+2. Elige **Lanzar a la papelera** / **Throw to Trash** (en el primer menú de Windows 11 con el paquete registrado).
 3. Arrastra hacia arriba y suelta para lanzar la bola. Si falla, la bola queda en pantalla y puedes volver a arrastrarla; la papelera mantiene su posición.
 4. Si encesta, la bola cae dentro de la papelera hasta el fondo y entonces la selección se mueve a la Papelera de reciclaje. `Esc`, clic derecho o la **X** cierran sin tocar nada; una vez que la bola entra por la boca ya no se puede cancelar.
 
-No se abre la ventana principal de ninguna aplicación: solo la superposición.
+La utilidad solo se ejecuta durante el lanzamiento y el reciclaje.
 
 ## Cómo funciona
+
+En Linux el gestor pasa las rutas directamente a `throw-trash --files`. En Windows el puente usa una tubería. En ambos sistemas se solicita `rune::orderly_exit()` para que `app.run()` devuelva el control y se pueda comprobar el resultado antes del reciclaje.
 
 ```text
 Explorador (clic derecho)
@@ -229,6 +195,7 @@ En Linux:
 
 ```bash
 cargo test --workspace
+python3 packaging/linux/test_install.py
 cargo build -p throw-trash
 ./target/debug/throw-trash --demo
 ```
@@ -239,6 +206,7 @@ cargo build -p throw-trash
 crates/throw-trash-core   Física, protocolo de selección e i18n (sin Rune)
 crates/throw-trash        Binario Rune, superposición, icono de Windows y reciclaje
 crates/throw-trash-shell  DLL COM para el Explorador (solo Windows)
+packaging/linux           Instalador por usuario, pruebas y empaquetado
 packaging/windows         Instalador Inno, sparse MSIX, scripts de firma e iconos
 assets/throw              Bola de papel, papelera y efectos de sonido WAV
 locales                   Textos en español e inglés
@@ -246,7 +214,7 @@ locales                   Textos en español e inglés
 
 ## Límites conocidos
 
-- La integración con el Explorador solo está implementada para Windows.
+- Linux necesita una integración por gestor. La posición del menú y la compatibilidad con accesos remotos dependen del gestor.
 - Windows 11 moderno requiere el paquete firmado; la extensión clásica funciona sin certificado pero queda en **Mostrar más opciones**.
 - La selección debe contener rutas del sistema de archivos; los elementos virtuales sin ruta (por ejemplo, accesos de la Papelera o «Este equipo») se omiten.
 - No se admite arrastrar y soltar desde el escritorio ni extensiones de Finder todavía; la arquitectura de superposición está separada para poder añadirlas.
