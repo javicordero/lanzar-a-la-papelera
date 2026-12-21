@@ -36,12 +36,20 @@ class InstallerTest(unittest.TestCase):
         self.assertIn(f'"{self.binary}" --files %F', actions[1].findtext("command"))
         self.assertTrue(os.access(self.root / "kio/servicemenus/throw-trash.desktop", os.X_OK))
         self.assertTrue(os.access(self.binary, os.X_OK))
+        icon = self.root / "icons/hicolor/256x256/apps/throw-trash.png"
+        self.assertTrue(icon.read_bytes().startswith(b"\x89PNG"))
         for path in ["nemo/actions/throw-trash.nemo_action", "file-manager/actions/throw-trash.desktop"]:
             self.assertIn("--files %F", (self.root / path).read_text())
         self.install("--uninstall")
         self.install("--uninstall")
         self.assertEqual([p for p in self.root.rglob("*") if p.is_file()], [self.uca])
         self.assertEqual(ET.parse(self.uca).findtext("action/name"), "A & B")
+
+    def test_plasma_desktop_and_local_files(self):
+        (self.root / "plasmashell").touch(mode=0o755)
+        self.install()
+        menu = self.root / "kio/servicemenus/throw-trash.desktop"
+        self.assertIn("X-KDE-Protocols=file,desktop", menu.read_text().splitlines())
 
     def test_detection_and_ownership(self):
         manager = self.root / "nemo"

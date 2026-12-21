@@ -22,11 +22,30 @@ fn main() {
 }
 
 fn embed_windows_resources() {
+    let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+    let rc_dir = manifest.join("../../packaging/windows");
+    if env::var("TARGET").as_deref() == Ok("x86_64-pc-windows-gnu") {
+        let out = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR")).join("throw-trash.o");
+        let rc = env::var_os("RC").unwrap_or_else(|| {
+            if cfg!(windows) {
+                "windres".into()
+            } else {
+                "x86_64-w64-mingw32-windres".into()
+            }
+        });
+        let status = Command::new(rc)
+            .current_dir(&rc_dir)
+            .args(["throw-trash.rc", "-O", "coff", "-o"])
+            .arg(&out)
+            .status()
+            .expect("MinGW windres is required for the Windows icon and manifest");
+        assert!(status.success(), "windres failed");
+        println!("cargo:rustc-link-arg={}", out.display());
+        return;
+    }
     if env::var("CARGO_CFG_TARGET_ENV").as_deref() != Ok("msvc") {
         return;
     }
-    let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
-    let rc_dir = manifest.join("../../packaging/windows");
     let rc_file = rc_dir.join("throw-trash.rc");
     if !rc_file.is_file() {
         return;

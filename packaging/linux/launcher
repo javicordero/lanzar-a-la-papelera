@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+base=$(dirname "$(readlink -f "$0")")
+case "$base" in
+  */bin) base="$base/../lib/throw-trash" ;;
+  *) base="$base/usr/lib/throw-trash" ;;
+esac
+case "${1:-}" in
+  --install) shift; exec python3 "$base/install.py" "$@" ;;
+  --uninstall) exec python3 "$base/install.py" --uninstall ;;
+  "") exec "$base/throw-trash" --demo ;;
+  *) exec "$base/throw-trash" "$@" ;;
+esac

@@ -15,7 +15,8 @@ UCA = CONFIG / "Thunar/uca.xml"
 MARK = "# Managed by lanzar-a-la-papelera"
 ID = "throw-trash-1710000000000-1"
 LABEL = "Name=Throw to Trash\nName[es]=Lanzar a la papelera"
-ICON = "user-trash"
+ICON = "throw-trash"
+ICON_PATH = DATA / f"icons/hicolor/256x256/apps/{ICON}.png"
 MANAGERS = {
     "dolphin": "kio/servicemenus/throw-trash.desktop",
     "nemo": "nemo/actions/throw-trash.nemo_action",
@@ -45,7 +46,7 @@ def integration(manager):
 Type=Service
 ServiceTypes=KonqPopupMenu/Plugin
 MimeType=application/octet-stream;inode/directory;
-X-KDE-Protocols=file
+X-KDE-Protocols=file,desktop
 X-KDE-Priority=TopLevel
 Actions=ThrowTrash;
 
@@ -163,12 +164,21 @@ def main():
     managers = list(MANAGERS) if args.all or args.uninstall else (
         args.manager or [m for m in MANAGERS if shutil.which(m) or (m == "dolphin" and shutil.which("plasmashell"))])
     marker = BIN.with_name(".installed")
+    if ICON_PATH.is_symlink() or (ICON_PATH.exists() and not BIN.with_name(".icon-installed").is_file()):
+        parser.error(f"Refusing to modify unmanaged icon: {ICON_PATH}")
     if (BIN.exists() or BIN.is_symlink()) and not marker.is_file():
         parser.error(f"Refusing to modify unmanaged binary: {BIN}")
     if not args.uninstall:
         if not args.binary.is_file() or not os.access(args.binary, os.X_OK):
             parser.error(f"Build first: cargo build --release --locked -p throw-trash ({args.binary})")
+        icon = here / "icon-256.png"
+        if not icon.is_file():
+            icon = here.parent / "windows/icon-256.png"
+        if not icon.is_file():
+            parser.error("Missing icon-256.png")
         write(BIN, args.binary.read_bytes(), 0o755)
+        write(BIN.with_name(".icon-installed"), (MARK + "\n").encode())
+        write(ICON_PATH, icon.read_bytes())
         write(marker, (MARK + "\n").encode())
         print(BIN)
     for manager in managers:
@@ -188,6 +198,8 @@ def main():
                 print(f"Requires {manager}-python / python3-{manager}")
     if args.uninstall:
         BIN.unlink(missing_ok=True)
+        ICON_PATH.unlink(missing_ok=True)
+        BIN.with_name(".icon-installed").unlink(missing_ok=True)
         marker.unlink(missing_ok=True)
         if BIN.parent.is_dir() and not any(BIN.parent.iterdir()):
             BIN.parent.rmdir()
