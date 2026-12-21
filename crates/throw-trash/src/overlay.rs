@@ -18,6 +18,7 @@ use crate::ui::{Ink, glyph, icons, txt};
 
 thread_local! {
     static BALL: Pixels = artwork(include_bytes!("../../../assets/throw/paper.png"));
+    static INTERIOR: Pixels = artwork(include_bytes!("../../../assets/throw/interior.png"));
     static BIN: Pixels = artwork(include_bytes!("../../../assets/throw/basket.png"));
     static BIN_PAPERS: [Pixels; BIN_PAPER_COLORS.len()] = decorative_papers();
 }
@@ -44,8 +45,10 @@ fn tinted_paper(width: u32, height: u32, rgba: &[u8], color: [f32; 3]) -> Pixels
         let g = f32::from(pixel[1]) / 255.0;
         let b = f32::from(pixel[2]) / 255.0;
         let lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        let shade = (0.10 + 1.10 * (lum / 0.60).max(0.0).powf(1.15)).clamp(0.0, 1.25);
-        let channel = |c: f32| ((c * shade).clamp(0.0, 1.0) * 255.0).round() as u8;
+        // Keep the shadows cool and let the raised folds catch white light.
+        let shade = 0.13 + 0.94 * lum;
+        let highlight = 0.38 * smoothstep(0.74, 1.0, lum);
+        let channel = |c: f32| ((c * shade + (1.0 - c) * highlight).min(1.0) * 255.0).round() as u8;
         tinted.extend_from_slice(&[
             channel(color[0]),
             channel(color[1]),
@@ -57,10 +60,15 @@ fn tinted_paper(width: u32, height: u32, rgba: &[u8], color: [f32; 3]) -> Pixels
 }
 
 fn decorative_papers() -> [Pixels; BIN_PAPER_COLORS.len()] {
-    let (w, h, rgba) =
-        rune::image::png_rgba_bytes(include_bytes!("../../../assets/throw/paper.png"))
-            .expect("bundled throw artwork");
-    std::array::from_fn(|index| tinted_paper(w, h, &rgba, BIN_PAPER_COLORS[index]))
+    let textures = [
+        &include_bytes!("../../../assets/throw/fold.png")[..],
+        &include_bytes!("../../../assets/throw/scrap.png")[..],
+    ]
+    .map(|bytes| rune::image::png_rgba_bytes(bytes).expect("bundled throw artwork"));
+    std::array::from_fn(|index| {
+        let (w, h, rgba) = &textures[index % textures.len()];
+        tinted_paper(*w, *h, rgba, BIN_PAPER_COLORS[index])
+    })
 }
 /// Duration of the actual-icon-to-paper-ball intro.
 pub const INTRO_DURATION: f32 = 1.32;
@@ -813,6 +821,14 @@ fn bin_papers_view(game: &ThrowGame, width: f32, height: f32) -> El {
         .pin(Some(left), Some(top), None, None)
         .rotate(bin_wobble(game))
         .origin(0.5, 0.84);
+    // The rear rim stays behind the descending ball, even as the front
+    // mesh moves above it in paint order.
+    stack = stack.child(INTERIOR.with(|img| {
+        el().key("throw/interior")
+            .size(side, side)
+            .pin(Some(0.0), Some(0.0), None, None)
+            .pixels_fit(img, SurfaceFit::Fit)
+    }));
     for (index, (tint, x, y, diameter, spin)) in
         bin_decor_balls(&layout, ball_diameter(width, height))
             .into_iter()
@@ -1012,6 +1028,25 @@ mod tests {
             .position(|key| key == "throw/bin")
             .expect("bin mounted");
         assert!(papers < bin, "papers sit behind the mesh: {keys:?}");
+    }
+
+    #[test]
+    fn falling_ball_is_between_the_rear_rim_and_front_mesh() {
+        let mut game = ThrowGame::preview(Appearance::Dark, BIN_X);
+        game.engine.phase = ThrowPhase::Flying;
+        game.engine.inside_bin = true;
+        let mut rt = Runtime::new(game, view, (1200.0, 800.0), Env::new(true, 1.0));
+        let _ = rt.frame(0.0);
+        let elements = rt.elements();
+        let depth = |key: &str| {
+            elements
+                .iter()
+                .position(|el| el.key.as_deref() == Some(key))
+                .unwrap()
+        };
+        assert!(depth("throw/interior") < depth("throw/bin-paper-0"));
+        assert!(depth("throw/bin-paper-0") < depth("throw/ball"));
+        assert!(depth("throw/ball") < depth("throw/bin"));
     }
 
     #[test]
