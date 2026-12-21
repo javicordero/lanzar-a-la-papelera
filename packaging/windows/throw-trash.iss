@@ -55,7 +55,6 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 Source: "..\..\target\release\throw-trash.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\target\release\throw-trash-shell.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "install.ps1"; DestDir: "{app}"; Flags: ignoreversion
-Source: "Assets\*"; DestDir: "{app}\Assets"; Flags: ignoreversion
 Source: "..\out\ThrowToTrash.Identity.msix"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Run]
