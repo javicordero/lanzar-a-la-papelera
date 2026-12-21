@@ -3,7 +3,9 @@
 Utilidad independiente para escritorio que añade una acción al menú contextual del
 explorador de archivos: al elegirla aparece una superposición a pantalla completa
 con una bola de papel arrugada y una papelera de malla. El archivo o carpeta
-seleccionados solo se envían a la Papelera cuando la bola entra en la papelera.
+seleccionados solo se envían a la Papelera cuando la bola cae dentro de la papelera
+y llega hasta el fondo. La papelera ya contiene bolas de papel arrugadas de distintos
+colores y tamaños para que no parezca vacía.
 
 No depende de Cajonera y puede instalarse por separado.
 
@@ -11,10 +13,16 @@ No depende de Cajonera y puede instalarse por separado.
   (sparse MSIX); sin certificado se instala la extensión COM clásica y aparece en
   **Mostrar más opciones**.
 - El texto del menú y de la superposición está disponible en **español** e **inglés**.
-- Al encestar se manda la selección a la **Papelera de reciclaje** de Windows.
+- Al encestar la bola sigue cayendo tras la malla hasta el fondo de la papelera y
+  solo entonces se manda la selección a la **Papelera de reciclaje** de Windows.
   Si se cancela o se falla, no se toca ningún archivo.
+- Efectos de sonido incluidos: arrugado al formarse la bola, silbido al lanzarla,
+  rebotes en el suelo, bordes y paredes de la papelera, entrada por la boca y golpe
+  en el fondo de la papelera. El volumen de los rebotes sigue la fuerza del impacto.
 - La superposición solo muestra el botón **X**, el texto **Pulsa Esc para salir**
-  / **Press Esc to exit**, la bola y la papelera.
+  / **Press Esc to exit**, la bola y la papelera. La papelera arranca con cinco bolas
+  de papel arrugadas de colores y tamaños distintos apiladas en el fondo, detrás de
+  la malla.
 
 ## Estado
 
@@ -46,8 +54,9 @@ Una vez instalada la utilidad:
 2. Elige **Lanzar a la papelera** / **Throw to Trash**.
 3. Arrastra hacia arriba y suelta para lanzar la bola. Si falla, la bola queda en
    pantalla y puedes volver a arrastrarla; la papelera mantiene su posición.
-4. Si encesta, la selección se mueve a la Papelera de reciclaje. `Esc`, clic
-   derecho o la **X** cierran sin tocar nada.
+4. Si encesta, la bola cae dentro de la papelera hasta el fondo y la selección se
+   mueve a la Papelera de reciclaje. `Esc`, clic derecho o la **X** cierran sin
+   tocar nada; una vez que la bola entra por la boca ya no se puede cancelar.
 
 No se abre la ventana principal de ninguna aplicación: solo la superposición.
 
