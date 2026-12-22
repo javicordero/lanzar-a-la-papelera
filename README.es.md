@@ -18,9 +18,9 @@ Haz clic derecho en un archivo, elige **Lanzar a la papelera** y lánzalo como u
 
 ## Descargar e instalar
 
-**[Instalador de Windows](https://github.com/javicordero/lanzar-a-la-papelera/releases/download/v0.1.0/ThrowToTrash-0.1.0-x64-setup.exe) · [Paquete de Linux](https://github.com/javicordero/lanzar-a-la-papelera/releases/download/v0.1.0/ThrowToTrash-0.1.0-x86_64.tar.gz) · [Debian / Ubuntu](https://github.com/javicordero/lanzar-a-la-papelera/releases/download/v0.1.0/throw-trash_0.1.0-1_amd64.deb) · [AppImage](https://github.com/javicordero/lanzar-a-la-papelera/releases/download/v0.1.0/ThrowToTrash-0.1.0-x86_64.AppImage)**
+**[Instalador de Windows](https://github.com/javicordero/throw-to-trash/releases/download/v1.0.0/ThrowToTrash-1.0.0-x64-setup.exe) · [Paquete de Linux](https://github.com/javicordero/throw-to-trash/releases/download/v1.0.0/ThrowToTrash-1.0.0-x86_64.tar.gz) · [Debian / Ubuntu](https://github.com/javicordero/throw-to-trash/releases/download/v1.0.0/throw-trash_1.0.0-1_amd64.deb) · [AppImage](https://github.com/javicordero/throw-to-trash/releases/download/v1.0.0/ThrowToTrash-1.0.0-x86_64.AppImage) · [macOS (Apple Silicon)](https://github.com/javicordero/throw-to-trash/releases/download/v1.0.0/ThrowToTrash-1.0.0-macos-arm64.tar.gz) · [macOS (Intel)](https://github.com/javicordero/throw-to-trash/releases/download/v1.0.0/ThrowToTrash-1.0.0-macos-x86_64.tar.gz)**
 
-Versión 0.1.0 · x64 · [Sumas de verificación](https://github.com/javicordero/lanzar-a-la-papelera/releases/download/v0.1.0/SHA256SUMS) · [Compilar desde el código fuente](#compilar-desde-el-código-fuente)
+Versión 1.0.0 · [Sumas de verificación](https://github.com/javicordero/throw-to-trash/releases/download/v1.0.0/SHA256SUMS) · [Compilar desde el código fuente](#compilar-desde-el-código-fuente)
 
 ### Windows 10 y 11
 
@@ -47,7 +47,7 @@ El primer comando te permite practicar sin tocar tus archivos. El segundo añade
 **Debian / Ubuntu:** abre una terminal en tu carpeta de descargas. Instala el paquete y activa el menú para tu usuario:
 
 ```sh
-sudo apt install ./throw-trash_0.1.0-1_amd64.deb
+sudo apt install ./throw-trash_1.0.0-1_amd64.deb
 throw-trash --install
 ```
 
@@ -56,8 +56,8 @@ Puedes practicar con `throw-trash --demo`.
 **AppImage:** dale permiso de ejecución. Al abrirla se inicia la demo. Usa `--install` para copiar la aplicación y añadir el menú para tu usuario.
 
 ```sh
-chmod +x ThrowToTrash-0.1.0-x86_64.AppImage
-./ThrowToTrash-0.1.0-x86_64.AppImage --install
+chmod +x ThrowToTrash-1.0.0-x86_64.AppImage
+./ThrowToTrash-1.0.0-x86_64.AppImage --install
 ```
 
 </details>
@@ -78,23 +78,19 @@ Si añades otro gestor, vuelve a ejecutar el instalador. Puedes seleccionar uno 
 
 ### macOS
 
-macOS ya está soportado (probado en macOS Tahoe) con dos modos de integración. Todavía no hay binario precompilado de macOS en la release `v0.1.0`, así que se instala compilando en un Mac con las herramientas de línea de comandos de Xcode (`xcode-select --install`) y [Rust con rustup](https://rustup.rs/):
-
-**Menú principal de Finder (recomendado):** añade **Throw to Trash** directamente junto a *Move to Trash* y empieza a arrugar la bola en el punto exacto del archivo o carpeta:
+macOS ya está soportado (probado en macOS Tahoe). Descarga el paquete de **macOS (Apple Silicon)** o **macOS (Intel)** de arriba, descomprímelo, abre una terminal dentro de la carpeta `throw-trash` y ejecuta:
 
 ```sh
-git clone https://github.com/javicordero/throw-to-trash.git ~/throw-to-trash
-cd ~/throw-to-trash
-cargo build --release --locked -p throw-trash
-sh packaging/macos/finder-extension/build_finder.sh
+./throw-trash --demo
+sh finder-extension/build_finder.sh ./throw-trash
 ```
 
-Si no aparece al instante en Finder, actívala una vez en **Ajustes del Sistema → General → Ítems de inicio y extensiones → Extensiones de Finder → Throw to Trash**.
+El primer comando inicia un lanzamiento de práctica seguro. El segundo compila e instala la extensión de Finder Sync (requiere las herramientas de línea de comandos de Xcode: `xcode-select --install`), añadiendo **Throw to Trash** directamente junto a *Move to Trash* y empezando a arrugar la bola en el punto exacto del archivo o carpeta. Si no aparece al instante en Finder, actívala una vez en **Ajustes del Sistema → General → Ítems de inicio y extensiones → Extensiones de Finder → Throw to Trash**.
 
 **Acción rápida (alternativa opcional):** se instala dentro de **Acciones rápidas → Throw to Trash** con Python 3.9+ (sin compilar Swift):
 
 ```sh
-python3 packaging/macos/install.py
+python3 install.py
 ```
 
 En macOS Tahoe las acciones rápidas nuevas no se fijan por defecto: entra en **Acciones rápidas → Personalizar** (*Customize*) y activa **Throw to Trash**, o reinicia Finder (clic derecho con Option en su icono del Dock → Reiniciar).
@@ -117,7 +113,7 @@ Comprueba que funciona con throw-trash --demo y dime cómo desinstalarlo.
 - **Linux:** ejecuta `python3 packaging/linux/install.py --uninstall` desde el repositorio o `python3 install.py --uninstall` desde el paquete descomprimido.
 - **macOS:** ejecuta `sh packaging/macos/finder-extension/build_finder.sh --uninstall` (extensión de Finder Sync) y/o `python3 packaging/macos/install.py --uninstall` (acción rápida).
 - **Windows:** si usaste el instalador, ve a **Configuración → Aplicaciones → Aplicaciones instaladas**. Si usaste el script, ejecuta `.\packaging\windows\install.ps1 -Uninstall`.
-- **AppImage:** ejecuta `./ThrowToTrash-0.1.0-x86_64.AppImage --uninstall`. Para **.deb**, ejecuta `throw-trash --uninstall` antes de `sudo apt remove throw-trash`.
+- **AppImage:** ejecuta `./ThrowToTrash-1.0.0-x86_64.AppImage --uninstall`. Para **.deb**, ejecuta `throw-trash --uninstall` antes de `sudo apt remove throw-trash`.
 
 ## Compilar desde el código fuente
 

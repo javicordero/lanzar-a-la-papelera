@@ -3,7 +3,7 @@
 ; Build after `cargo build --release --locked -p throw-trash -p throw-trash-shell`.
 
 #define AppName "Lanzar a la papelera"
-#define AppVersion "0.1.0"
+#define AppVersion "1.0.0"
 #define AppPublisher "Throw to Trash"
 #define AppExeName "throw-trash.exe"
 

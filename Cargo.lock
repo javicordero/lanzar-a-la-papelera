@@ -3486,7 +3486,7 @@ dependencies = [
 
 [[package]]
 name = "throw-trash"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "fastrand",
  "rune",
@@ -3498,14 +3498,14 @@ dependencies = [
 
 [[package]]
 name = "throw-trash-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "fastrand",
 ]
 
 [[package]]
 name = "throw-trash-shell"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "throw-trash-core",
  "windows",

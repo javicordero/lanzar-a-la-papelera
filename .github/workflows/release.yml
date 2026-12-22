@@ -1,0 +1,117 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+      - uses: Swatinem/rust-cache@v2
+      - name: Build Windows release binaries
+        run: cargo build --release --locked -p throw-trash -p throw-trash-shell
+      - name: Install Inno Setup 6
+        run: choco install innosetup -y --no-progress
+      - name: Build classic installer
+        shell: pwsh
+        run: .\packaging\windows\build-installer.ps1 -ClassicOnly
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-assets
+          path: packaging/out/ThrowToTrash-*-x64-setup.exe
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libasound2-dev libfontconfig1-dev python3 dpkg file curl
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+      - uses: Swatinem/rust-cache@v2
+      - name: Build Linux release binary
+        run: cargo build --release --locked -p throw-trash
+      - name: Test Linux installer
+        run: python3 packaging/linux/test_install.py
+      - name: Generate third-party notices
+        run: python3 packaging/notices.py
+      - name: Package Linux tar.gz
+        run: ./packaging/linux/package.sh --skip-build
+      - name: Package Linux deb and AppImage
+        run: |
+          curl -fsSL -o /tmp/appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x /tmp/appimagetool
+          sudo mv /tmp/appimagetool /usr/local/bin/appimagetool
+          APPIMAGE_EXTRACT_AND_RUN=1 ./packaging/linux/distribute.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-assets
+          path: |
+            packaging/out/ThrowToTrash-*-x86_64.tar.gz
+            packaging/out/throw-trash_*-1_amd64.deb
+            packaging/out/ThrowToTrash-*-x86_64.AppImage
+          if-no-files-found: error
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+      - uses: Swatinem/rust-cache@v2
+      - name: Build macOS release binary
+        run: cargo build --release --locked -p throw-trash
+      - name: Test macOS installer
+        run: python3 packaging/macos/test_install.py
+      - name: Generate third-party notices
+        run: python3 packaging/notices.py
+      - name: Package macOS archive
+        run: sh packaging/macos/package.sh --skip-build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}-assets
+          path: packaging/out/ThrowToTrash-*-macos-*.tar.gz
+          if-no-files-found: error
+
+  release:
+    needs: [windows, linux, macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Generate SHA256SUMS
+        working-directory: dist
+        run: |
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist/*
