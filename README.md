@@ -76,9 +76,21 @@ Right-click a local file on the **KDE Plasma desktop** or in your file manager. 
 
 Run the installer again after adding a file manager. To select one manually, append e.g. `--manager dolphin` or `--manager nemo`.
 
+### macOS
+
+There is no prebuilt download yet: build the archive on a Mac (see [macOS under Build from source](#build-from-source)), unpack it, then run:
+
+```sh
+./throw-trash --demo
+python3 install.py
+```
+
+The first command launches a safe practice throw. The second installs a Finder Quick Action for your user: right-click a file in Finder and choose **Quick Actions → Throw to Trash**. Run it as your regular user; menu installation requires Python 3.9+. If the action does not appear (for example, on macOS Tahoe where new Quick Actions are not pinned by default), choose **Quick Actions → Customize** and enable **Throw to Trash**, or restart Finder (Option-right-click its Dock icon → Relaunch).
+
 ## Uninstall
 
 - **Linux:** run `python3 packaging/linux/install.py --uninstall` from the repository, or `python3 install.py --uninstall` from the extracted archive.
+- **macOS:** run `python3 packaging/macos/install.py --uninstall` from the repository, or `python3 install.py --uninstall` from the extracted archive.
 - **Windows:** use **Settings → Apps → Installed apps** if you used the installer. For a script installation, run `.\packaging\windows\install.ps1 -Uninstall`.
 - **AppImage:** run `./ThrowToTrash-0.1.0-x86_64.AppImage --uninstall`. For **.deb**, run `throw-trash --uninstall` before `sudo apt remove throw-trash`.
 
@@ -107,6 +119,30 @@ After the demo closes, add the right-click action **for your user**:
 ```sh
 python3 packaging/linux/install.py
 ```
+
+### macOS
+
+On a Mac with the Xcode Command Line Tools (`xcode-select --install`), build and try the demo:
+
+```sh
+cargo build --release --locked -p throw-trash
+./target/release/throw-trash --demo
+```
+
+After the demo closes, add the Finder Quick Action **for your user**:
+
+```sh
+python3 packaging/macos/install.py
+./packaging/macos/package.sh --skip-build   # optional: staging archive like the Linux one
+```
+
+For a **top-level** Finder right-click entry (next to *Move to Trash*, instead of inside *Quick Actions*), build and install the Finder Sync Extension (requires Swift / Xcode Command Line Tools):
+
+```sh
+sh packaging/macos/finder-extension/build_finder.sh
+```
+
+See [packaging/macos/finder-extension/README.md](packaging/macos/finder-extension/README.md) for signing, enabling in **Finder Extensions**, and uninstalling.
 
 ### Windows
 
@@ -157,11 +193,11 @@ Return to regular PowerShell and run the `-ModernOnly` command above. If Explore
 <details>
 <summary>Build packages and run tests</summary>
 
-Run `cargo test --workspace --locked`. On Linux, also run `python3 packaging/linux/test_install.py`. Build a Linux archive with `./packaging/linux/package.sh`.
+Run `cargo test --workspace --locked`. On Linux, also run `python3 packaging/linux/test_install.py`. On macOS, also run `python3 packaging/macos/test_install.py`. Build a Linux archive with `./packaging/linux/package.sh`; build the macOS archive on a Mac with `./packaging/macos/package.sh`.
 
 On Windows, install Inno Setup 6 and run `.\packaging\windows\build-installer.ps1 -ClassicOnly` or pass `-CertPfx`, `-CertPassword` and `-Publisher` for the modern installer. The certificate subject must match `-Publisher` and the identity in `packaging/windows/app.manifest`. The package signature covers the MSIX. Build output goes to `packaging/out`.
 
-The shared [physics engine](crates/throw-trash-core/src/engine.rs) and [Rune overlay](crates/throw-trash/src/overlay.rs) run only during a throw. Linux passes local paths via `--files`; the [Explorer extension](crates/throw-trash-shell) passes the selection over a pipe. No background service is required.
+The shared [physics engine](crates/throw-trash-core/src/engine.rs) and [Rune overlay](crates/throw-trash/src/overlay.rs) run only during a throw. Linux and macOS pass local paths via `--files`; the [Explorer extension](crates/throw-trash-shell) passes the selection over a pipe. No background service is required.
 
 For cross-platform packaging, build both targets first and collect notices with `python3 packaging/notices.py`. `packaging/linux/distribute.sh` uses `dpkg-deb` and `appimagetool` to package the existing Linux release binary.
 

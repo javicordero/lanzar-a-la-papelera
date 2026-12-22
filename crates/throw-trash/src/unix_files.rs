@@ -1,5 +1,7 @@
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+
+#[cfg(target_os = "linux")]
 use wayland_client::{
     Connection, Dispatch, QueueHandle,
     globals::{GlobalListContents, registry_queue_init},
@@ -8,7 +10,9 @@ use wayland_client::{
 
 // Only the initial registry snapshot is needed. A second connection would
 // consume a launcher's single-use WAYLAND_SOCKET, so avoid probing that case.
+#[cfg(target_os = "linux")]
 struct Probe;
+#[cfg(target_os = "linux")]
 impl Dispatch<WlRegistry, GlobalListContents> for Probe {
     fn event(
         _: &mut Self,
@@ -21,6 +25,7 @@ impl Dispatch<WlRegistry, GlobalListContents> for Probe {
     }
 }
 
+#[cfg(target_os = "linux")]
 pub fn needs_window() -> bool {
     if std::env::var_os("THROW_TRASH_FULLSCREEN").as_deref() == Some("1".as_ref())
         || std::env::var_os("WAYLAND_SOCKET").is_some()
@@ -97,6 +102,7 @@ mod tests {
         );
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn recycle_in_isolated_data_home() {
         // Only the child changes HOME, so parallel tests keep their own environment.
@@ -104,7 +110,10 @@ mod tests {
             let dir = std::env::temp_dir().join(format!("throw-test-{}", fastrand::u64(..)));
             std::fs::create_dir(&dir).unwrap();
             let status = std::process::Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", "linux::tests::recycle_in_isolated_data_home"])
+                .args([
+                    "--exact",
+                    "unix_files::tests::recycle_in_isolated_data_home",
+                ])
                 .env("THROW_TRASH_TEST_CHILD", "1")
                 .env("HOME", &dir)
                 .env("XDG_DATA_HOME", &dir)

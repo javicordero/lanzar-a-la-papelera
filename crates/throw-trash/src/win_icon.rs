@@ -1,7 +1,14 @@
-//! Extract the real file/folder icon (or thumbnail) from the Windows shell for
-//! the intro animation. Other platforms fall back to the bundled glyph.
+//! Extract the real file/folder icon (or thumbnail) from the platform shell
+//! for the intro animation. Other platforms fall back to the bundled glyph.
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub fn extract_icon(path: &std::path::Path) -> Option<rune::Pixels> {
+    // Rune rasterizes the Finder icon (NSWorkspace iconForFile:) off-main-thread.
+    let (width, height, rgba) = rune::image::app_icon_rgba(path, 256).ok()?;
+    Some(rune::Pixels::from_rgba(width, height, rgba))
+}
+
+#[cfg(all(not(windows), not(target_os = "macos")))]
 pub fn extract_icon(_path: &std::path::Path) -> Option<rune::Pixels> {
     None
 }

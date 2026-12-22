@@ -13,9 +13,27 @@ pub fn os_locale_tag() -> Option<String> {
     }
     #[cfg(not(windows))]
     {
-        ["LC_ALL", "LC_MESSAGES", "LANG"]
+        let from_env = ["LC_ALL", "LC_MESSAGES", "LANG"]
             .into_iter()
-            .find_map(|key| std::env::var(key).ok().filter(|v| !v.is_empty()))
+            .find_map(|key| std::env::var(key).ok().filter(|v| !v.is_empty()));
+        if from_env.is_some() {
+            return from_env;
+        }
+        // Finder-launched services often inherit no LANG. Ask the system instead.
+        #[cfg(target_os = "macos")]
+        {
+            std::process::Command::new("defaults")
+                .args(["read", "-g", "AppleLocale"])
+                .output()
+                .ok()
+                .and_then(|out| String::from_utf8(out.stdout).ok())
+                .map(|text| text.trim().to_owned())
+                .filter(|tag| !tag.is_empty())
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            from_env
+        }
     }
 }
 
@@ -62,6 +80,11 @@ pub fn error_box(title: &str, message: &str) {
             let _ = std::process::Command::new("notify-send")
                 .args(["--icon=user-trash", "--", title, message])
                 .status();
+        }
+        // No console is attached when Finder launches the action.
+        #[cfg(target_os = "macos")]
+        {
+            let _ = rune::MessageDialog::error(message).title(title).show();
         }
     }
 }

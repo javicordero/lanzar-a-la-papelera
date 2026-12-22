@@ -76,9 +76,21 @@ Haz clic derecho en un archivo local del **escritorio de KDE Plasma** o del gest
 
 Si añades otro gestor, vuelve a ejecutar el instalador. Puedes seleccionar uno añadiendo, por ejemplo, `--manager dolphin` o `--manager nemo`.
 
+### macOS
+
+Aún no hay descarga preparada: compila el paquete en un Mac (consulta [macOS en Compilar desde el código fuente](#compilar-desde-el-código-fuente)), descomprímelo y ejecuta:
+
+```sh
+./throw-trash --demo
+python3 install.py
+```
+
+El primer comando inicia un lanzamiento de práctica seguro. El segundo instala una **acción rápida** de Finder para tu usuario: haz clic derecho en un archivo en Finder y elige **Acciones rápidas → Throw to Trash**. Ejecútalo con tu usuario habitual; para instalar el menú necesitas Python 3.9 o posterior. Si la opción no aparece (por ejemplo, en macOS Tahoe, donde las acciones rápidas nuevas no se fijan por defecto), entra en **Acciones rápidas → Personalizar** (*Customize*) y activa **Throw to Trash**, o reinicia Finder (clic derecho con Option en su icono del Dock → Reiniciar).
+
 ## Desinstalar
 
 - **Linux:** ejecuta `python3 packaging/linux/install.py --uninstall` desde el repositorio o `python3 install.py --uninstall` desde el paquete descomprimido.
+- **macOS:** ejecuta `python3 packaging/macos/install.py --uninstall` desde el repositorio o `python3 install.py --uninstall` desde el paquete descomprimido.
 - **Windows:** si usaste el instalador, ve a **Configuración → Aplicaciones → Aplicaciones instaladas**. Si usaste el script, ejecuta `.\packaging\windows\install.ps1 -Uninstall`.
 - **AppImage:** ejecuta `./ThrowToTrash-0.1.0-x86_64.AppImage --uninstall`. Para **.deb**, ejecuta `throw-trash --uninstall` antes de `sudo apt remove throw-trash`.
 
@@ -107,6 +119,30 @@ Cuando se cierre la demo, añade la opción al menú contextual **para tu usuari
 ```sh
 python3 packaging/linux/install.py
 ```
+
+### macOS
+
+En un Mac con las herramientas de línea de comandos de Xcode (`xcode-select --install`), compila y prueba la demo:
+
+```sh
+cargo build --release --locked -p throw-trash
+./target/release/throw-trash --demo
+```
+
+Cuando se cierre la demo, añade la acción rápida de Finder **para tu usuario**:
+
+```sh
+python3 packaging/macos/install.py
+./packaging/macos/package.sh --skip-build   # opcional: paquete como el de Linux
+```
+
+Si quieres que aparezca **directamente en el primer nivel** del menú contextual de Finder (junto a *Move to Trash*, en lugar de dentro de *Acciones rápidas*), compila e instala la extensión de Finder Sync (requiere Swift / herramientas de línea de comandos de Xcode):
+
+```sh
+sh packaging/macos/finder-extension/build_finder.sh
+```
+
+Consulta [packaging/macos/finder-extension/README.md](packaging/macos/finder-extension/README.md) para firma, activación en **Extensiones de Finder** y desinstalación.
 
 ### Windows
 
@@ -157,11 +193,11 @@ Vuelve a PowerShell normal y ejecuta el comando con `-ModernOnly` de arriba. Si 
 <details>
 <summary>Generar paquetes y ejecutar pruebas</summary>
 
-Ejecuta `cargo test --workspace --locked`. En Linux, ejecuta también `python3 packaging/linux/test_install.py`. Genera el paquete Linux con `./packaging/linux/package.sh`.
+Ejecuta `cargo test --workspace --locked`. En Linux, ejecuta también `python3 packaging/linux/test_install.py`. En macOS, ejecuta también `python3 packaging/macos/test_install.py`. Genera el paquete Linux con `./packaging/linux/package.sh`; genera el de macOS en un Mac con `./packaging/macos/package.sh`.
 
 En Windows, instala Inno Setup 6 y ejecuta `.\packaging\windows\build-installer.ps1 -ClassicOnly` o pasa `-CertPfx`, `-CertPassword` y `-Publisher` para el instalador moderno. El sujeto del certificado debe coincidir con `-Publisher` y con la identidad de `packaging/windows/app.manifest`. La firma cubre el MSIX. Los paquetes se generan en `packaging/out`.
 
-El [motor de física](crates/throw-trash-core/src/engine.rs) y la [interfaz Rune](crates/throw-trash/src/overlay.rs) se ejecutan durante el lanzamiento. Linux pasa las rutas locales mediante `--files`; la [extensión del Explorador](crates/throw-trash-shell) envía la selección por una tubería. No hace falta un servicio en segundo plano.
+El [motor de física](crates/throw-trash-core/src/engine.rs) y la [interfaz Rune](crates/throw-trash/src/overlay.rs) se ejecutan durante el lanzamiento. Linux y macOS pasan las rutas locales mediante `--files`; la [extensión del Explorador](crates/throw-trash-shell) envía la selección por una tubería. No hace falta un servicio en segundo plano.
 
 Para empaquetar la versión multiplataforma, compila primero ambos destinos y genera los avisos con `python3 packaging/notices.py`. `packaging/linux/distribute.sh` usa `dpkg-deb` y `appimagetool` para empaquetar el ejecutable Linux ya compilado.
 

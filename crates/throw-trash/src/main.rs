@@ -1,11 +1,11 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
-#[cfg(target_os = "linux")]
-mod linux;
 mod overlay;
 mod platform;
 mod theme;
 mod ui;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod unix_files;
 mod win_icon;
 
 use std::io::Read;
@@ -24,9 +24,9 @@ fn main() {
 }
 
 fn run() -> Result<(), String> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     if std::env::args_os().nth(1).as_deref() == Some("--files".as_ref()) {
-        let paths = linux::selection(std::env::args_os().skip(2))?;
+        let paths = unix_files::selection(std::env::args_os().skip(2))?;
         return run_throw_overlay(paths, [0.22, 0.32], true);
     }
     let args: Vec<String> = std::env::args_os()
@@ -72,7 +72,7 @@ fn run() -> Result<(), String> {
         "{}: throw-trash --demo",
         text(platform::locale(), "menu.action")
     );
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     println!("throw-trash --files /absolute/path [...]");
     Ok(())
 }
@@ -85,14 +85,14 @@ fn run_throw_overlay(
     if paths.is_empty() {
         return Err("no selection was received".into());
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     let identities = || {
         paths
             .iter()
-            .map(|p| linux::identity(p))
+            .map(|p| unix_files::identity(p))
             .collect::<Result<Vec<_>, _>>()
     };
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     let original = if read_selection {
         identities()?
     } else {
@@ -116,7 +116,7 @@ fn run_throw_overlay(
         outcome.clone(),
     );
     #[cfg(target_os = "linux")]
-    let window = linux::needs_window();
+    let window = unix_files::needs_window();
     #[cfg(not(target_os = "linux"))]
     let window = false;
     if window {
@@ -143,7 +143,7 @@ fn run_throw_overlay(
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     match result {
         Some(ThrowOutcome::Scored) if read_selection => {
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
             if identities()? != original {
                 return Err("Selection changed during animation".into());
             }
