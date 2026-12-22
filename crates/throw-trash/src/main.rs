@@ -25,9 +25,27 @@ fn main() {
 
 fn run() -> Result<(), String> {
     #[cfg(any(target_os = "linux", target_os = "macos"))]
-    if std::env::args_os().nth(1).as_deref() == Some("--files".as_ref()) {
-        let paths = unix_files::selection(std::env::args_os().skip(2))?;
-        return run_throw_overlay(paths, [0.22, 0.32], true);
+    {
+        let mut raw = std::env::args_os().skip(1).peekable();
+        let mut anchor = [0.22_f32, 0.32_f32];
+        if raw.peek().is_some_and(|a| a == "--anchor") {
+            let _ = raw.next();
+            if let (Some(ax), Some(ay)) = (raw.next(), raw.next()) {
+                if let (Ok(x), Ok(y)) = (
+                    ax.to_string_lossy().parse::<f32>(),
+                    ay.to_string_lossy().parse::<f32>(),
+                ) {
+                    if x.is_finite() && y.is_finite() {
+                        anchor = [x.clamp(0.05, 0.95), y.clamp(0.05, 0.95)];
+                    }
+                }
+            }
+        }
+        if raw.peek().is_some_and(|a| a == "--files") {
+            let _ = raw.next();
+            let paths = unix_files::selection(raw)?;
+            return run_throw_overlay(paths, anchor, true);
+        }
     }
     let args: Vec<String> = std::env::args_os()
         .skip(1)
