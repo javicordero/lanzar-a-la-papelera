@@ -78,19 +78,44 @@ Run the installer again after adding a file manager. To select one manually, app
 
 ### macOS
 
-There is no prebuilt download yet: build the archive on a Mac (see [macOS under Build from source](#build-from-source)), unpack it, then run:
+macOS is supported (tested on macOS Tahoe) with two integration modes. There is no prebuilt macOS download on `v0.1.0` yet, so install from source on a Mac with the Xcode Command Line Tools (`xcode-select --install`) and [Rust with rustup](https://rustup.rs/):
+
+**Top-level Finder menu (recommended):** adds **Throw to Trash** directly next to *Move to Trash* and starts the crumple animation right on the clicked item:
 
 ```sh
-./throw-trash --demo
-python3 install.py
+git clone https://github.com/javicordero/throw-to-trash.git ~/throw-to-trash
+cd ~/throw-to-trash
+cargo build --release --locked -p throw-trash
+sh packaging/macos/finder-extension/build_finder.sh
 ```
 
-The first command launches a safe practice throw. The second installs a Finder Quick Action for your user: right-click a file in Finder and choose **Quick Actions → Throw to Trash**. Run it as your regular user; menu installation requires Python 3.9+. If the action does not appear (for example, on macOS Tahoe where new Quick Actions are not pinned by default), choose **Quick Actions → Customize** and enable **Throw to Trash**, or restart Finder (Option-right-click its Dock icon → Relaunch).
+If it does not appear immediately in Finder, enable it once in **System Settings → General → Login Items & Extensions → Finder Extensions → Throw to Trash**.
+
+**Quick Action (optional alternative):** installs under **Quick Actions → Throw to Trash** using Python 3.9+ (no Swift compilation required):
+
+```sh
+python3 packaging/macos/install.py
+```
+
+On macOS Tahoe, new Quick Actions are not pinned by default: click **Quick Actions → Customize** and enable **Throw to Trash**, or restart Finder (Option-right-click its Dock icon → Relaunch).
+
+### Install with AI
+
+Paste this prompt into your coding assistant (Codex, Claude Code, Antigravity, etc.):
+
+```text
+Install Throw to Trash from https://github.com/javicordero/throw-to-trash on this computer.
+Detect my OS and install the right integration for my regular user:
+- Windows: download or build the release and run .\packaging\windows\install.ps1 -NoModern (or explain the signed MSIX option for Windows 11 top-level menu).
+- Linux: install dependencies if needed, build with cargo build --release --locked -p throw-trash, and run python3 packaging/linux/install.py.
+- macOS: install from source with cargo build --release --locked -p throw-trash, then run sh packaging/macos/finder-extension/build_finder.sh so "Throw to Trash" appears in the top-level Finder context menu (or python3 packaging/macos/install.py as a Quick Action fallback). Remind me to enable the Finder Extension in System Settings -> General -> Login Items & Extensions -> Finder Extensions if needed.
+Verify with throw-trash --demo and tell me how to uninstall.
+```
 
 ## Uninstall
 
 - **Linux:** run `python3 packaging/linux/install.py --uninstall` from the repository, or `python3 install.py --uninstall` from the extracted archive.
-- **macOS:** run `python3 packaging/macos/install.py --uninstall` from the repository, or `python3 install.py --uninstall` from the extracted archive.
+- **macOS:** run `sh packaging/macos/finder-extension/build_finder.sh --uninstall` (Finder Sync Extension) and/or `python3 packaging/macos/install.py --uninstall` (Quick Action).
 - **Windows:** use **Settings → Apps → Installed apps** if you used the installer. For a script installation, run `.\packaging\windows\install.ps1 -Uninstall`.
 - **AppImage:** run `./ThrowToTrash-0.1.0-x86_64.AppImage --uninstall`. For **.deb**, run `throw-trash --uninstall` before `sudo apt remove throw-trash`.
 
@@ -99,8 +124,8 @@ The first command launches a safe practice throw. The second installs a Finder Q
 Install [Git](https://git-scm.com/downloads) and [Rust with rustup](https://rustup.rs/). The project selects Rust 1.100.1 automatically. Open a terminal and run:
 
 ```sh
-git clone https://github.com/javicordero/lanzar-a-la-papelera.git
-cd lanzar-a-la-papelera
+git clone https://github.com/javicordero/throw-to-trash.git
+cd throw-to-trash
 ```
 
 Choose your system below. The first build downloads dependencies and may take several minutes.

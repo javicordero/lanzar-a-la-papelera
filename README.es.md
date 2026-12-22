@@ -78,19 +78,44 @@ Si añades otro gestor, vuelve a ejecutar el instalador. Puedes seleccionar uno 
 
 ### macOS
 
-Aún no hay descarga preparada: compila el paquete en un Mac (consulta [macOS en Compilar desde el código fuente](#compilar-desde-el-código-fuente)), descomprímelo y ejecuta:
+macOS ya está soportado (probado en macOS Tahoe) con dos modos de integración. Todavía no hay binario precompilado de macOS en la release `v0.1.0`, así que se instala compilando en un Mac con las herramientas de línea de comandos de Xcode (`xcode-select --install`) y [Rust con rustup](https://rustup.rs/):
+
+**Menú principal de Finder (recomendado):** añade **Throw to Trash** directamente junto a *Move to Trash* y empieza a arrugar la bola en el punto exacto del archivo o carpeta:
 
 ```sh
-./throw-trash --demo
-python3 install.py
+git clone https://github.com/javicordero/throw-to-trash.git ~/throw-to-trash
+cd ~/throw-to-trash
+cargo build --release --locked -p throw-trash
+sh packaging/macos/finder-extension/build_finder.sh
 ```
 
-El primer comando inicia un lanzamiento de práctica seguro. El segundo instala una **acción rápida** de Finder para tu usuario: haz clic derecho en un archivo en Finder y elige **Acciones rápidas → Throw to Trash**. Ejecútalo con tu usuario habitual; para instalar el menú necesitas Python 3.9 o posterior. Si la opción no aparece (por ejemplo, en macOS Tahoe, donde las acciones rápidas nuevas no se fijan por defecto), entra en **Acciones rápidas → Personalizar** (*Customize*) y activa **Throw to Trash**, o reinicia Finder (clic derecho con Option en su icono del Dock → Reiniciar).
+Si no aparece al instante en Finder, actívala una vez en **Ajustes del Sistema → General → Ítems de inicio y extensiones → Extensiones de Finder → Throw to Trash**.
+
+**Acción rápida (alternativa opcional):** se instala dentro de **Acciones rápidas → Throw to Trash** con Python 3.9+ (sin compilar Swift):
+
+```sh
+python3 packaging/macos/install.py
+```
+
+En macOS Tahoe las acciones rápidas nuevas no se fijan por defecto: entra en **Acciones rápidas → Personalizar** (*Customize*) y activa **Throw to Trash**, o reinicia Finder (clic derecho con Option en su icono del Dock → Reiniciar).
+
+### Instalar con IA
+
+Pega este prompt en tu asistente de código (Codex, Claude Code, Antigravity, etc.):
+
+```text
+Instala Throw to Trash desde https://github.com/javicordero/throw-to-trash en este equipo.
+Detecta mi sistema operativo e instala la integración adecuada para mi usuario habitual:
+- Windows: descarga o compila la release y ejecuta .\packaging\windows\install.ps1 -NoModern (o explícame la opción del MSIX firmado para el primer menú de Windows 11).
+- Linux: instala las dependencias si faltan, compila con cargo build --release --locked -p throw-trash y ejecuta python3 packaging/linux/install.py.
+- macOS: compila con cargo build --release --locked -p throw-trash y ejecuta sh packaging/macos/finder-extension/build_finder.sh para que "Throw to Trash" salga en el menú principal de Finder (o python3 packaging/macos/install.py como alternativa en Acciones rápidas). Recuérdame activar la extensión en Ajustes del Sistema -> General -> Ítems de inicio y extensiones -> Extensiones de Finder si hace falta.
+Comprueba que funciona con throw-trash --demo y dime cómo desinstalarlo.
+```
 
 ## Desinstalar
 
 - **Linux:** ejecuta `python3 packaging/linux/install.py --uninstall` desde el repositorio o `python3 install.py --uninstall` desde el paquete descomprimido.
-- **macOS:** ejecuta `python3 packaging/macos/install.py --uninstall` desde el repositorio o `python3 install.py --uninstall` desde el paquete descomprimido.
+- **macOS:** ejecuta `sh packaging/macos/finder-extension/build_finder.sh --uninstall` (extensión de Finder Sync) y/o `python3 packaging/macos/install.py --uninstall` (acción rápida).
 - **Windows:** si usaste el instalador, ve a **Configuración → Aplicaciones → Aplicaciones instaladas**. Si usaste el script, ejecuta `.\packaging\windows\install.ps1 -Uninstall`.
 - **AppImage:** ejecuta `./ThrowToTrash-0.1.0-x86_64.AppImage --uninstall`. Para **.deb**, ejecuta `throw-trash --uninstall` antes de `sudo apt remove throw-trash`.
 
@@ -99,8 +124,8 @@ El primer comando inicia un lanzamiento de práctica seguro. El segundo instala 
 Instala [Git](https://git-scm.com/downloads) y [Rust con rustup](https://rustup.rs/). El proyecto selecciona Rust 1.100.1 automáticamente. Abre una terminal y ejecuta:
 
 ```sh
-git clone https://github.com/javicordero/lanzar-a-la-papelera.git
-cd lanzar-a-la-papelera
+git clone https://github.com/javicordero/throw-to-trash.git
+cd throw-to-trash
 ```
 
 Sigue los pasos de tu sistema. La primera compilación descarga las dependencias y puede tardar varios minutos.
