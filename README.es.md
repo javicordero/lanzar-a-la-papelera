@@ -220,7 +220,7 @@ En Windows, instala Inno Setup 6 y ejecuta `.\packaging\windows\build-installer.
 
 El [motor de física](crates/throw-trash-core/src/engine.rs) y la [interfaz Rune](crates/throw-trash/src/overlay.rs) se ejecutan durante el lanzamiento. Linux y macOS pasan las rutas locales mediante `--files`; la [extensión del Explorador](crates/throw-trash-shell) envía la selección por una tubería. No hace falta un servicio en segundo plano.
 
-Para empaquetar la versión multiplataforma, compila primero ambos destinos y genera los avisos con `python3 packaging/notices.py`. `packaging/linux/distribute.sh` usa `dpkg-deb` y `appimagetool` para empaquetar el ejecutable Linux ya compilado.
+Para empaquetar la versión multiplataforma, compila primero el destino y genera los avisos con `python3 packaging/notices.py`. Usa por defecto el destino del toolchain en ejecución; pasa destinos explícitos (por ejemplo `python3 packaging/notices.py x86_64-unknown-linux-gnu`) al empaquetar para otra plataforma. `packaging/linux/distribute.sh` usa `dpkg-deb` y `appimagetool` para empaquetar el ejecutable Linux ya compilado.
 
 El instalador clásico de la descarga también se puede generar en Linux con MinGW-w64 y NSIS (`packaging/windows/classic.nsi`).
 

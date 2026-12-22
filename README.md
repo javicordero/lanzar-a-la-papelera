@@ -220,7 +220,7 @@ On Windows, install Inno Setup 6 and run `.\packaging\windows\build-installer.ps
 
 The shared [physics engine](crates/throw-trash-core/src/engine.rs) and [Rune overlay](crates/throw-trash/src/overlay.rs) run only during a throw. Linux and macOS pass local paths via `--files`; the [Explorer extension](crates/throw-trash-shell) passes the selection over a pipe. No background service is required.
 
-For cross-platform packaging, build both targets first and collect notices with `python3 packaging/notices.py`. `packaging/linux/distribute.sh` uses `dpkg-deb` and `appimagetool` to package the existing Linux release binary.
+For cross-platform packaging, build the target first and collect notices with `python3 packaging/notices.py`. It uses the running toolchain's target by default; pass targets explicitly (for example `python3 packaging/notices.py x86_64-unknown-linux-gnu`) when cross-packaging. `packaging/linux/distribute.sh` uses `dpkg-deb` and `appimagetool` to package the existing Linux release binary.
 
 The downloadable classic installer can also be built on Linux with MinGW-w64 and NSIS (`packaging/windows/classic.nsi`).
 
