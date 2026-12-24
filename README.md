@@ -4,7 +4,9 @@
 
 Right-click a file, choose **Throw to Trash**, and flick the crumpled paper ball into the basket. Score and the file goes to your system trash. Miss and you get another shot.
 
-![Two files thrown into the basket from the Linux desktop](docs/demo.gif)
+[![A file crumples into a paper ball, bounces off the rim, and goes in on the second throw](docs/demo.webp)](https://raw.githubusercontent.com/javicordero/throw-to-trash/main/docs/demo.mp4)
+
+[Watch the video with sound](https://raw.githubusercontent.com/javicordero/throw-to-trash/main/docs/demo.mp4) · 0:18 · MP4
 
 **[Download and install](#download-and-install) · [How to throw](#how-to-throw) · [Uninstall](#uninstall)**
 

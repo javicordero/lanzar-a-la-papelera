@@ -4,7 +4,9 @@
 
 Haz clic derecho en un archivo, elige **Lanzar a la papelera** y lánzalo como una bola de papel. Si encestas, el archivo va a la papelera del sistema. Si fallas, vuelves a tirar.
 
-![Dos lanzamientos desde el escritorio de Linux](docs/demo.gif)
+[![Un archivo se arruga en una bola de papel, da en el aro y entra al segundo tiro](docs/demo-es.webp)](https://raw.githubusercontent.com/javicordero/throw-to-trash/main/docs/demo-es.mp4)
+
+[Ver el vídeo con sonido](https://raw.githubusercontent.com/javicordero/throw-to-trash/main/docs/demo-es.mp4) · 0:18 · MP4
 
 **[Descargar e instalar](#descargar-e-instalar) · [Cómo se juega](#cómo-se-juega) · [Desinstalar](#desinstalar)**
 
