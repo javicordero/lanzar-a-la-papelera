@@ -20,9 +20,9 @@ Haz clic derecho en un archivo, elige **Lanzar a la papelera** y lánzalo como u
 
 ## Descargar e instalar
 
-**[Instalador de Windows](https://github.com/javicordero/throw-to-trash/releases/download/v1.0.0/ThrowToTrash-1.0.0-x64-setup.exe) · [Paquete de Linux](https://github.com/javicordero/throw-to-trash/releases/download/v1.0.0/ThrowToTrash-1.0.0-x86_64.tar.gz) · [Debian / Ubuntu](https://github.com/javicordero/throw-to-trash/releases/download/v1.0.0/throw-trash_1.0.0-1_amd64.deb) · [AppImage](https://github.com/javicordero/throw-to-trash/releases/download/v1.0.0/ThrowToTrash-1.0.0-x86_64.AppImage) · [macOS (Apple Silicon)](https://github.com/javicordero/throw-to-trash/releases/download/v1.0.0/ThrowToTrash-1.0.0-macos-arm64.tar.gz) · [macOS (Intel)](https://github.com/javicordero/throw-to-trash/releases/download/v1.0.0/ThrowToTrash-1.0.0-macos-x86_64.tar.gz)**
+**[Instalador de Windows](https://github.com/javicordero/throw-to-trash/releases/download/v1.1.0/ThrowToTrash-1.1.0-x64-setup.exe) · [Paquete de Linux](https://github.com/javicordero/throw-to-trash/releases/download/v1.1.0/ThrowToTrash-1.1.0-x86_64.tar.gz) · [Debian / Ubuntu](https://github.com/javicordero/throw-to-trash/releases/download/v1.1.0/throw-trash_1.1.0-1_amd64.deb) · [AppImage](https://github.com/javicordero/throw-to-trash/releases/download/v1.1.0/ThrowToTrash-1.1.0-x86_64.AppImage) · [macOS (Apple Silicon)](https://github.com/javicordero/throw-to-trash/releases/download/v1.1.0/ThrowToTrash-1.1.0-macos-arm64.tar.gz) · [macOS (Intel)](https://github.com/javicordero/throw-to-trash/releases/download/v1.1.0/ThrowToTrash-1.1.0-macos-x86_64.tar.gz)**
 
-Versión 1.0.0 · [Sumas de verificación](https://github.com/javicordero/throw-to-trash/releases/download/v1.0.0/SHA256SUMS) · [Compilar desde el código fuente](#compilar-desde-el-código-fuente)
+Versión 1.1.0 · [Sumas de verificación](https://github.com/javicordero/throw-to-trash/releases/download/v1.1.0/SHA256SUMS) · [Compilar desde el código fuente](#compilar-desde-el-código-fuente)
 
 ### Windows 10 y 11
 
@@ -49,7 +49,7 @@ El primer comando te permite practicar sin tocar tus archivos. El segundo añade
 **Debian / Ubuntu:** abre una terminal en tu carpeta de descargas. Instala el paquete y activa el menú para tu usuario:
 
 ```sh
-sudo apt install ./throw-trash_1.0.0-1_amd64.deb
+sudo apt install ./throw-trash_1.1.0-1_amd64.deb
 throw-trash --install
 ```
 
@@ -58,8 +58,8 @@ Puedes practicar con `throw-trash --demo`.
 **AppImage:** dale permiso de ejecución. Al abrirla se inicia la demo. Usa `--install` para copiar la aplicación y añadir el menú para tu usuario.
 
 ```sh
-chmod +x ThrowToTrash-1.0.0-x86_64.AppImage
-./ThrowToTrash-1.0.0-x86_64.AppImage --install
+chmod +x ThrowToTrash-1.1.0-x86_64.AppImage
+./ThrowToTrash-1.1.0-x86_64.AppImage --install
 ```
 
 </details>
@@ -115,7 +115,7 @@ Comprueba que funciona con throw-trash --demo y dime cómo desinstalarlo.
 - **Linux:** ejecuta `python3 packaging/linux/install.py --uninstall` desde el repositorio o `python3 install.py --uninstall` desde el paquete descomprimido.
 - **macOS:** ejecuta `sh packaging/macos/finder-extension/build_finder.sh --uninstall` (extensión de Finder Sync) y/o `python3 packaging/macos/install.py --uninstall` (acción rápida).
 - **Windows:** si usaste el instalador, ve a **Configuración → Aplicaciones → Aplicaciones instaladas**. Si usaste el script, ejecuta `.\packaging\windows\install.ps1 -Uninstall`.
-- **AppImage:** ejecuta `./ThrowToTrash-1.0.0-x86_64.AppImage --uninstall`. Para **.deb**, ejecuta `throw-trash --uninstall` antes de `sudo apt remove throw-trash`.
+- **AppImage:** ejecuta `./ThrowToTrash-1.1.0-x86_64.AppImage --uninstall`. Para **.deb**, ejecuta `throw-trash --uninstall` antes de `sudo apt remove throw-trash`.
 
 ## Compilar desde el código fuente
 

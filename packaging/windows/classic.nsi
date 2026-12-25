@@ -3,7 +3,7 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "LogicLib.nsh"
-!define VERSION "1.0.0"
+!define VERSION "1.1.0"
 !define BIN "../../target/x86_64-pc-windows-gnu/release"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ThrowToTrash"
 Name "Throw to Trash"
