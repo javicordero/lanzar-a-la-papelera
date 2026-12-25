@@ -2,7 +2,7 @@
 <h1 align="center">Lanzar a la papelera</h1>
 <p align="center"><a href="README.md">English</a> · <strong>Español</strong></p>
 
-Haz clic derecho en un archivo, elige **Lanzar a la papelera** y lánzalo como una bola de papel. Si encestas, el archivo va a la papelera del sistema. Si fallas, vuelves a tirar.
+Haz clic derecho en un archivo, elige **Lanzar a la papelera** y lánzalo como una bola de papel. El propio icono se arruga, y el papel toma un color y un tono de sonido según el tipo de archivo. Si encestas, el archivo va a la papelera del sistema. Si fallas, vuelves a tirar.
 
 [![Un archivo se arruga en una bola de papel, da en el aro y entra al segundo tiro](docs/demo-es.webp)](https://raw.githubusercontent.com/javicordero/throw-to-trash/main/docs/demo-es.mp4)
 

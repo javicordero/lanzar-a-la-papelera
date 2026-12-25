@@ -1,5 +1,6 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod crumple;
 mod overlay;
 mod platform;
 mod theme;
@@ -12,9 +13,9 @@ use std::io::Read;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use throw_trash_core::ThrowOutcome;
 use throw_trash_core::i18n::{Locale, text};
 use throw_trash_core::payload::{MAX_PAYLOAD_BYTES, SelectionPayload};
+use throw_trash_core::{FileKind, ThrowOutcome};
 
 fn main() {
     if let Err(error) = run() {
@@ -84,7 +85,24 @@ fn run() -> Result<(), String> {
         return run_throw_overlay(paths, payload.anchor, true);
     }
     if tooling || args.iter().any(|a| a == "--demo") {
-        return run_throw_overlay(vec!["demo.txt".into()], [0.22, 0.32], false);
+        // `--demo some/file.zip` shows that file; a demo never deletes anything.
+        let shown = args
+            .iter()
+            .skip_while(|a| *a != "--demo")
+            .nth(1)
+            .filter(|a| !a.starts_with('-'))
+            .map_or("demo.txt", String::as_str);
+        #[cfg(debug_assertions)]
+        if let Some(seed) = std::env::var("THROW_TRASH_SEED")
+            .ok()
+            .and_then(|s| s.parse().ok())
+        {
+            // Repeatable layouts for scripted captures.
+            fastrand::seed(seed);
+        }
+        // The Windows shell only accepts absolute paths with backslashes.
+        let shown = std::path::absolute(shown).unwrap_or_else(|_| shown.into());
+        return run_throw_overlay(vec![shown], [0.22, 0.32], false);
     }
     println!(
         "{}: throw-trash --demo",
@@ -120,6 +138,13 @@ fn run_throw_overlay(
     let first = &paths[0];
     let is_dir = first.is_dir();
     let file_icon = win_icon::extract_icon(first);
+    let kind = FileKind::of_selection(paths.iter().map(|path| {
+        if path.is_dir() {
+            FileKind::Folder
+        } else {
+            FileKind::from_path(path)
+        }
+    }));
 
     // By default Rune terminates the process on quit. We must return from
     // app.run() to verify the result and recycle only a scored selection.
@@ -130,6 +155,7 @@ fn run_throw_overlay(
         anchor,
         file_icon,
         is_dir,
+        kind,
         locale,
         outcome.clone(),
     );

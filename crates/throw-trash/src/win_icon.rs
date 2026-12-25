@@ -1,20 +1,23 @@
 //! Extract the real file/folder icon (or thumbnail) from the platform shell
 //! for the intro animation. Other platforms fall back to the bundled glyph.
 
+/// Width, height and straight-alpha RGBA8 pixels.
+pub type Rgba = (u32, u32, Vec<u8>);
+
 #[cfg(target_os = "macos")]
-pub fn extract_icon(path: &std::path::Path) -> Option<rune::Pixels> {
+pub fn extract_icon(path: &std::path::Path) -> Option<Rgba> {
     // Rune rasterizes the Finder icon (NSWorkspace iconForFile:) off-main-thread.
     let (width, height, rgba) = rune::image::app_icon_rgba(path, 256).ok()?;
-    Some(rune::Pixels::from_rgba(width, height, rgba))
+    Some((width, height, rgba))
 }
 
 #[cfg(all(not(windows), not(target_os = "macos")))]
-pub fn extract_icon(_path: &std::path::Path) -> Option<rune::Pixels> {
+pub fn extract_icon(_path: &std::path::Path) -> Option<Rgba> {
     None
 }
 
 #[cfg(windows)]
-pub fn extract_icon(path: &std::path::Path) -> Option<rune::Pixels> {
+pub fn extract_icon(path: &std::path::Path) -> Option<Rgba> {
     use std::ffi::OsStr;
     use std::mem::size_of;
     use std::os::windows::ffi::OsStrExt;
@@ -94,6 +97,6 @@ pub fn extract_icon(path: &std::path::Path) -> Option<rune::Pixels> {
             // Shell 32-bit images use straight alpha; only swap BGRA to RGBA.
             rgba.extend_from_slice(&[px[2], px[1], px[0], px[3]]);
         }
-        Some(rune::Pixels::from_rgba(width, height, rgba))
+        Some((width, height, rgba))
     }
 }

@@ -2,7 +2,7 @@
 <h1 align="center">Throw to Trash</h1>
 <p align="center"><strong>English</strong> · <a href="README.es.md">Español</a></p>
 
-Right-click a file, choose **Throw to Trash**, and flick the crumpled paper ball into the basket. Score and the file goes to your system trash. Miss and you get another shot.
+Right-click a file, choose **Throw to Trash**, and flick the crumpled paper ball into the basket. The icon itself crumples, and the paper takes a colour and a sound pitch that hint at the file type. Score and the file goes to your system trash. Miss and you get another shot.
 
 [![A file crumples into a paper ball, bounces off the rim, and goes in on the second throw](docs/demo.webp)](https://raw.githubusercontent.com/javicordero/throw-to-trash/main/docs/demo.mp4)
 
